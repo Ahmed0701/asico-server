@@ -445,6 +445,30 @@ describe.skipIf(!RUN)("the small work alerts on a real database (scratch schema)
       expect((await feed.list(admin, { page: 1, limit: 20 })).meta.unreadCount).toBe(2);
     });
 
+    it("leaves out a notification once its small work is done, from the list and the unread count, and brings it back when reopened", async () => {
+      const done = await addWork();
+      await addWork({ endDate: "2026-11-04" });
+      await service().run();
+      const reader = { id: "reader", role: "EMPLOYEE" } as const;
+      expect((await feed.list(reader, { page: 1, limit: 20 })).meta).toMatchObject({
+        total: 2,
+        unreadCount: 2,
+      });
+
+      await q(`UPDATE "DailySmallWork" SET "status" = 'DONE' WHERE "id" = $1`, [done]);
+      const page = await feed.list(reader, { page: 1, limit: 20 });
+      expect(page.items.map((one) => one.entity.id)).not.toContain(done);
+      expect(page.meta).toMatchObject({ total: 1, unreadCount: 1 });
+      expect((await feed.list(reader, { page: 1, limit: 20, unread: true })).items).toHaveLength(1);
+
+      // Hidden, not deleted: reopened, it is back.
+      await q(`UPDATE "DailySmallWork" SET "status" = 'PENDING' WHERE "id" = $1`, [done]);
+      expect((await feed.list(reader, { page: 1, limit: 20 })).meta).toMatchObject({
+        total: 2,
+        unreadCount: 2,
+      });
+    });
+
     it("answers 404 for a notification the user has no copy of", async () => {
       await addWork();
       await service().run();
@@ -510,6 +534,19 @@ describe.skipIf(!RUN)("the small work alerts on a real database (scratch schema)
          ('on-open','v1','Move the meter box',NULL,now()),
          ('on-done','v2','Paint the gate',now(),now())`,
       );
+    });
+
+    it("leaves the reminder out of the feed once the note is marked done", async () => {
+      await service().run();
+      const admin = { id: "admin1", role: "ADMIN" } as const;
+      const noteIds = async () =>
+        (await feed.list(admin, { page: 1, limit: 50 })).items
+          .filter((one) => one.kind === "OWNER_NOTE_REMINDER")
+          .map((one) => one.entity.id);
+      expect(await noteIds()).toEqual(["on-open"]);
+
+      await q(`UPDATE "OwnerNote" SET "doneAt" = now() WHERE "id" = 'on-open'`);
+      expect(await noteIds()).toEqual([]);
     });
 
     it("reminds each open note once per Kuwait day, to the admins and who may read owner notes, never by email", async () => {

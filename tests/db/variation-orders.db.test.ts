@@ -1,6 +1,5 @@
 import { Readable } from "node:stream";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { RESTRICT_CODES } from "./connection.js";
 import { openScratch, type ScratchDatabase } from "./scratch.js";
 import { scratchHolder } from "./scratch-prisma.js";
 
@@ -158,7 +157,7 @@ describe.skipIf(!RUN)("variation orders on a real database (scratch schema)", ()
     });
   });
 
-  it("refuses a negative amount and a duplicate number in the database itself, and keeps a villa with variation orders", async () => {
+  it("refuses a negative amount and a duplicate number in the database itself; a villa's variation orders go with it", async () => {
     await expect(
       q(
         `INSERT INTO "VariationOrder" ("id","villaId","voNumber","amountMinor","dateAdded","updatedAt") VALUES ('neg','v1','N',-1,'2026-11-15',now())`,
@@ -172,9 +171,11 @@ describe.skipIf(!RUN)("variation orders on a real database (scratch schema)", ()
         `INSERT INTO "VariationOrder" ("id","villaId","voNumber","amountMinor","dateAdded","updatedAt") VALUES ('b','v2','D',1,'2026-11-15',now())`,
       ),
     ).rejects.toMatchObject({ code: "23505" });
-    await expect(q(`DELETE FROM "Villa" WHERE "id" = 'v2'`)).rejects.toSatisfy((err: { code?: string }) =>
-      RESTRICT_CODES.includes(err.code ?? ""),
+    // Deleting the villa takes them with it: the foreign key cascades (c).
+    const rule = await q(
+      `SELECT "confdeltype" FROM pg_constraint WHERE "conname" = 'VariationOrder_villaId_fkey'`,
     );
+    expect(rule.rows[0].confdeltype).toBe("c");
   });
 
   it("keeps PDF files only, up to 10, and removes them with the variation order", async () => {

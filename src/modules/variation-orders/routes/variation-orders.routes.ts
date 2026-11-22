@@ -19,6 +19,8 @@ const controller = new VariationOrdersController();
 // Authentication first, then the permission, then validation, so a caller without access learns nothing. The variation
 // orders are part of the villa: seen with villas:read, changed with villas:update.
 const can = (permission: Permission) => [auth, requirePermission(permission)];
+// Adding a variation order, and its files: villas:update, or any user linked to an electrical engineer (on its own villas).
+const canAdd = [auth, requirePermission(PERMISSIONS.VILLAS_UPDATE, { linkedEngineer: true })];
 
 export const variationOrdersRouter = Router();
 
@@ -30,7 +32,7 @@ variationOrdersRouter.get(
 );
 variationOrdersRouter.post(
   "/villas/:villaId/variation-orders",
-  ...can(PERMISSIONS.VILLAS_UPDATE),
+  ...canAdd,
   validate(villaParams, "params"),
   validate(createVariationOrderSchema),
   idempotent(),
@@ -56,7 +58,7 @@ variationOrdersRouter.delete(
 // The PDF files: a POST adds one or more (multipart, each named "file"), a GET shows one, a DELETE removes one.
 variationOrdersRouter.post(
   "/variation-orders/:id/files",
-  ...can(PERMISSIONS.VILLAS_UPDATE),
+  ...canAdd,
   validate(idParams, "params"),
   controller.receiveFiles,
   controller.uploadFiles,

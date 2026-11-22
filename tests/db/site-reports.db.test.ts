@@ -257,17 +257,13 @@ describe.skipIf(!RUN)("the site reports on a real database (scratch schema)", ()
       await expect(reports.remove(actor, a.id, ctx)).rejects.toMatchObject({ statusCode: 404 });
     });
 
-    it("keeps a villa that has a site report: 409 VILLA_HAS_RECORDS, and the FK is the backstop", async () => {
+    it("deletes a villa with its site reports (the foreign key cascades)", async () => {
       const villa = await newVilla();
       await reports.create(actor, input(villa.id, "2026-03-01"), ctx);
 
-      await expect(villas.remove(actor, villa.id, ctx)).rejects.toMatchObject({
-        statusCode: 409,
-        code: "VILLA_HAS_RECORDS",
-      });
-      await expect(q(`DELETE FROM "Villa" WHERE "id" = $1`, [villa.id])).rejects.toMatchObject({
-        code: expect.stringMatching(/^(23503|23001)$/),
-      });
+      await villas.remove(actor, villa.id, ctx);
+
+      expect(await countReports(villa.id)).toBe(0);
     });
 
     it("lets the villa go once its site reports are deleted", async () => {
@@ -576,9 +572,9 @@ describe.skipIf(!RUN)("the site reports on a real database (scratch schema)", ()
         ]);
 
         assertNoCrash(results, `update vs delete villa, round ${round}`);
-        // The villa has a site report, so its delete is refused whichever came first.
-        expect((await q(`SELECT 1 FROM "Villa" WHERE "id" = $1`, [villa.id])).rowCount).toBe(1);
-        expect(await countReports(villa.id)).toBe(1);
+        // The delete always goes through, taking the site report with it, whichever came first.
+        expect((await q(`SELECT 1 FROM "Villa" WHERE "id" = $1`, [villa.id])).rowCount).toBe(0);
+        expect(await countReports(villa.id)).toBe(0);
       }
     });
   });
@@ -737,11 +733,11 @@ describe.skipIf(!RUN)("the site reports on a real database (scratch schema)", ()
         const results = await Promise.allSettled([run(file), villas.remove(actor, doomed.id, ctx)]);
 
         assertNoCrash(results, `import vs delete villa, round ${round}`);
-        const total = (await countReports(keep.id)) + (await countReports(doomed.id));
-        expect([0, 2]).toContain(total);
-        if (total === 2) {
-          expect((await q(`SELECT 1 FROM "Villa" WHERE "id" = $1`, [doomed.id])).rowCount).toBe(1);
-        }
+        // The delete always goes through. Either the import was refused (nothing saved), or it came first and the delete
+        // then took the doomed villa's row with it (the other villa keeps its one row).
+        expect((await q(`SELECT 1 FROM "Villa" WHERE "id" = $1`, [doomed.id])).rowCount).toBe(0);
+        expect(await countReports(doomed.id)).toBe(0);
+        expect([0, 1]).toContain(await countReports(keep.id));
       }
     });
 

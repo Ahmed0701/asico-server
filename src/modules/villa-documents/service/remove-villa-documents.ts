@@ -20,3 +20,18 @@ export async function removeVillaDocuments(
     logger.warn({ err, villaId }, "could not remove a deleted villa's files from disk; they are now orphans");
   }
 }
+
+// Removes the files of the records that went with a deleted villa (delivery notes, receipts, variation order and expense
+// files, images, inspection reports), by their keys. Like the folder, after the commit, and a disk problem is only logged.
+export async function removeStoredFiles(
+  keys: readonly string[],
+  storage: StorageService = new LocalDiskStorage(),
+): Promise<void> {
+  for (const key of keys) {
+    try {
+      await storage.delete(key);
+    } catch (err) {
+      logger.warn({ err, key }, "could not remove a file of a deleted villa from disk; it is now an orphan");
+    }
+  }
+}

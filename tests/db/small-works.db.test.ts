@@ -218,17 +218,13 @@ describe.skipIf(!RUN)("the daily small works on a real database (scratch schema)
       await expect(works.remove(actor, a.id, ctx)).rejects.toMatchObject({ statusCode: 404 });
     });
 
-    it("keeps a villa that has a small work: 409 VILLA_HAS_RECORDS, and the FK is the backstop", async () => {
+    it("deletes a villa with its small works (the foreign key cascades)", async () => {
       const villa = await newVilla();
       await works.create(actor, input(villa.id, "2026-03-01"), ctx);
 
-      await expect(villas.remove(actor, villa.id, ctx)).rejects.toMatchObject({
-        statusCode: 409,
-        code: "VILLA_HAS_RECORDS",
-      });
-      await expect(q(`DELETE FROM "Villa" WHERE "id" = $1`, [villa.id])).rejects.toMatchObject({
-        code: expect.stringMatching(/^(23503|23001)$/),
-      });
+      await villas.remove(actor, villa.id, ctx);
+
+      expect(await countWorks(villa.id)).toBe(0);
     });
 
     it("lets the villa go once its small works are deleted", async () => {
@@ -640,9 +636,9 @@ describe.skipIf(!RUN)("the daily small works on a real database (scratch schema)
         ]);
 
         assertNoCrash(results, `update vs delete villa, round ${round}`);
-        // The villa has a small work, so its delete is refused whichever came first.
-        expect((await q(`SELECT 1 FROM "Villa" WHERE "id" = $1`, [villa.id])).rowCount).toBe(1);
-        expect(await countWorks(villa.id)).toBe(1);
+        // The delete always goes through, taking the small work with it, whichever came first.
+        expect((await q(`SELECT 1 FROM "Villa" WHERE "id" = $1`, [villa.id])).rowCount).toBe(0);
+        expect(await countWorks(villa.id)).toBe(0);
       }
     });
   });
@@ -790,11 +786,11 @@ describe.skipIf(!RUN)("the daily small works on a real database (scratch schema)
         const results = await Promise.allSettled([run(file), villas.remove(actor, doomed.id, ctx)]);
 
         assertNoCrash(results, `import vs delete villa, round ${round}`);
-        const total = (await countWorks(keep.id)) + (await countWorks(doomed.id));
-        expect([0, 2]).toContain(total);
-        if (total === 2) {
-          expect((await q(`SELECT 1 FROM "Villa" WHERE "id" = $1`, [doomed.id])).rowCount).toBe(1);
-        }
+        // The delete always goes through. Either the import was refused (nothing saved), or it came first and the delete
+        // then took the doomed villa's row with it (the other villa keeps its one row).
+        expect((await q(`SELECT 1 FROM "Villa" WHERE "id" = $1`, [doomed.id])).rowCount).toBe(0);
+        expect(await countWorks(doomed.id)).toBe(0);
+        expect([0, 1]).toContain(await countWorks(keep.id));
       }
     });
 

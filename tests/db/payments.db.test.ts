@@ -174,15 +174,17 @@ describe.skipIf(!RUN)("payments on a real database (scratch schema)", () => {
     ).rejects.toMatchObject({ code: "23514" });
   });
 
-  it("keeps a contractor and a villa that have payments from being deleted", async () => {
+  it("keeps a contractor that has payments from being deleted; a villa's payments go with it", async () => {
     await seed();
 
     await expect(q(`DELETE FROM "Contractor" WHERE "id" = 'c2'`)).rejects.toSatisfy(
       (err: { code?: string }) => RESTRICT_CODES.includes(err.code ?? ""),
     );
-    await expect(q(`DELETE FROM "Villa" WHERE "id" = 'v2'`)).rejects.toSatisfy((err: { code?: string }) =>
-      RESTRICT_CODES.includes(err.code ?? ""),
+    // Deleting the villa takes them with it: the foreign key cascades (c).
+    const rule = await q(
+      `SELECT "confdeltype" FROM pg_constraint WHERE "conname" = 'ContractorPayment_villaId_fkey'`,
     );
+    expect(rule.rows[0].confdeltype).toBe("c");
   });
 
   it("reminds each pending payment past its due date once a day, to the admins and who may read payments", async () => {

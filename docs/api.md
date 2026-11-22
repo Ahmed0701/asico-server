@@ -208,7 +208,8 @@ Deliveries from the switchgear and cable factories to the villas, each with its 
 | `POST`   | `/villas/:id/mew-inspection-passed`    | `villas:inspection` | optional        | optional | Check a villa as passed MEW inspection (409 if it already is)                                            |
 | `DELETE` | `/villas/:id/mew-inspection-passed`    | `villas:inspection` | optional        | optional | Take back a passed MEW inspection (409 if it is not passed)                                              |
 | `PATCH`  | `/villas/:id/mew-states`               | `villas:inspection` | —               | optional | Set the villa's MEW AC state, MEW electricity state and MEW inspection day                               |
-| `DELETE` | `/villas/:id`                          | `villas:delete`     | —               | optional | Delete a villa                                                                                           |
+| `GET`    | `/villas/:id/deletion-impact`          | `villas:delete`     | —               | —        | How many of each record deleting the villa would remove with it                                          |
+| `DELETE` | `/villas/:id`                          | `villas:delete`     | —               | optional | Delete a villa and everything that belongs to it                                                         |
 | `PATCH`  | `/villas/:villaId/phases/:elecPhaseId` | `villas:progress`   | optional        | optional | Set the progress of one phase of one villa                                                               |
 
 ### Villa documents

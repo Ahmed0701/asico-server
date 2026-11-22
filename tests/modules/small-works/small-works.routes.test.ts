@@ -1363,29 +1363,14 @@ describe("GET /small-works", () => {
 });
 
 describe("deleting a villa that has small works", () => {
-  it("is refused with 409 VILLA_HAS_RECORDS, translated; the villa and the small work stay", async () => {
+  it("deletes the villa with its small works; another villa's small works stay", async () => {
     await made();
-
-    const res = await send("delete", `/villas/${villa.id}`, { language: "ar" });
-
-    expect(res.status).toBe(409);
-    expect(res.body).toMatchObject({
-      code: "VILLA_HAS_RECORDS",
-      message:
-        "هذه الفيلا بها أعمال مفتوحة أُضيفت يدويًا أو أعمال صغيرة يومية أو تقارير موقع أو عمالة يومية أو توريدات مواد. احذفها أولاً",
-    });
-    expect(villaTables.villas.some((v) => v.id === villa.id)).toBe(true);
-    expect(smallWorkTables.works).toHaveLength(1);
-  });
-
-  it("is allowed again once its small works are deleted, and another villa's small works do not matter", async () => {
-    const work = await made();
     await made({ villaId: bare.id });
-    await send("delete", `/small-works/${work.id}`);
 
     const res = await send("delete", `/villas/${villa.id}`);
 
     expect(res.status).toBe(204);
-    expect(smallWorkTables.works).toHaveLength(1);
+    expect(villaTables.villas.some((v) => v.id === villa.id)).toBe(false);
+    expect(smallWorkTables.works.map((work) => work.villaId)).toEqual([bare.id]);
   });
 });

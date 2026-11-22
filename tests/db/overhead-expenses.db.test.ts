@@ -248,8 +248,12 @@ describe.skipIf(!RUN)("additional expenses on a real database (scratch schema)",
     expect((await finance.get(V1, ctx)).expensesMinor).toBe(0);
   });
 
-  it("keeps a villa that has expenses, and the database checks the amount and the type on its own", async () => {
-    await expect(q(`DELETE FROM "Villa" WHERE "id" = $1`, [V2])).rejects.toThrow();
+  it("lets a villa's expenses go with it, and the database checks the amount and the type on its own", async () => {
+    // Deleting the villa takes them with it: the foreign key cascades (c).
+    const rule = await q(
+      `SELECT "confdeltype" FROM pg_constraint WHERE "conname" = 'OverheadExpense_villaId_fkey'`,
+    );
+    expect(rule.rows[0].confdeltype).toBe("c");
     await expect(
       q(
         `INSERT INTO "OverheadExpense" ("id","villaId","type","description","amountMinor","expenseDate","updatedAt") VALUES ('x',$1,'OTHER','N',-1,'2026-11-01',now())`,

@@ -346,7 +346,7 @@ model MaterialDeliveryLine {
 model MaterialDelivery {
   id           String                 @id @default(uuid())
   villaId      String
-  villa        Villa                  @relation(fields: [villaId], references: [id], onDelete: Restrict)
+  villa        Villa                  @relation(fields: [villaId], references: [id], onDelete: Cascade)
   factoryId    String
   factory      Factory                @relation(fields: [factoryId], references: [id], onDelete: Restrict)
   noteNumber   String?
@@ -376,7 +376,7 @@ model OwnerNote {
   version       Int            @default(1)
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
-  villa         Villa          @relation(fields: [villaId], references: [id], onDelete: Restrict)
+  villa         Villa          @relation(fields: [villaId], references: [id], onDelete: Cascade)
   notifications Notification[]
 
   @@index([villaId])
@@ -394,7 +394,7 @@ model ForemanMission {
   version       Int            @default(1)
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
-  villa         Villa          @relation(fields: [villaId], references: [id], onDelete: Restrict)
+  villa         Villa          @relation(fields: [villaId], references: [id], onDelete: Cascade)
   notifications Notification[]
 
   @@index([villaId])
@@ -431,7 +431,7 @@ model ContractorPayment {
   createdAt     DateTime                @default(now())
   updatedAt     DateTime                @updatedAt
   contractor    Contractor              @relation(fields: [contractorId], references: [id], onDelete: Restrict)
-  villa         Villa?                  @relation(fields: [villaId], references: [id], onDelete: Restrict)
+  villa         Villa?                  @relation(fields: [villaId], references: [id], onDelete: Cascade)
   files         ContractorPaymentFile[]
   notifications Notification[]
 
@@ -469,7 +469,7 @@ model VariationOrder {
   version     Int                  @default(1)
   createdAt   DateTime             @default(now())
   updatedAt   DateTime             @updatedAt
-  villa       Villa                @relation(fields: [villaId], references: [id], onDelete: Restrict)
+  villa       Villa                @relation(fields: [villaId], references: [id], onDelete: Cascade)
   files       VariationOrderFile[]
 
   @@unique([villaId, voNumber])
@@ -488,7 +488,7 @@ model OverheadExpense {
   version       Int                   @default(1)
   createdAt     DateTime              @default(now())
   updatedAt     DateTime              @updatedAt
-  villa         Villa                 @relation(fields: [villaId], references: [id], onDelete: Restrict)
+  villa         Villa                 @relation(fields: [villaId], references: [id], onDelete: Cascade)
   files         OverheadExpenseFile[]
 
   @@index([villaId])
@@ -784,7 +784,7 @@ model DailySmallWork {
   version       Int             @default(1)
   createdAt     DateTime        @default(now())
   updatedAt     DateTime        @updatedAt
-  villa         Villa           @relation(fields: [villaId], references: [id], onDelete: Restrict)
+  villa         Villa           @relation(fields: [villaId], references: [id], onDelete: Cascade)
   contractor    Contractor      @relation(fields: [contractorId], references: [id], onDelete: Restrict)
   createdBy     User?           @relation(fields: [createdById], references: [id], onDelete: SetNull)
   notifications Notification[]
@@ -873,7 +873,7 @@ model SiteReport {
   version         Int            @default(1)
   createdAt       DateTime       @default(now())
   updatedAt       DateTime       @updatedAt
-  villa           Villa          @relation(fields: [villaId], references: [id], onDelete: Restrict)
+  villa           Villa          @relation(fields: [villaId], references: [id], onDelete: Cascade)
   createdBy       User?          @relation(fields: [createdById], references: [id], onDelete: SetNull)
 
   @@index([villaId, visitDate(sort: Desc)])
@@ -898,7 +898,7 @@ model DailyLabour {
   version      Int        @default(1)
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
-  villa        Villa      @relation(fields: [villaId], references: [id], onDelete: Restrict)
+  villa        Villa      @relation(fields: [villaId], references: [id], onDelete: Cascade)
   contractor   Contractor @relation(fields: [contractorId], references: [id], onDelete: Restrict)
   createdBy    User?      @relation(fields: [createdById], references: [id], onDelete: SetNull)
 
@@ -949,7 +949,7 @@ model VillaImage {
 model ProgressPayment {
   id             String      @id @default(uuid())
   villaId        String
-  villa          Villa       @relation(fields: [villaId], references: [id], onDelete: Restrict)
+  villa          Villa       @relation(fields: [villaId], references: [id], onDelete: Cascade)
   contractorId   String?
   contractor     Contractor? @relation(fields: [contractorId], references: [id], onDelete: SetNull)
   ratioTenths    Int

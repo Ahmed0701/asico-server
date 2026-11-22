@@ -28,8 +28,9 @@ import { audit } from "../../../src/core/audit/audit.js";
 vi.mock("../../../src/modules/villa-documents/index.js", async (importActual) => ({
   ...(await importActual<typeof import("../../../src/modules/villa-documents/index.js")>()),
   removeVillaDocuments: vi.fn(),
+  removeStoredFiles: vi.fn(),
 }));
-import { removeVillaDocuments } from "../../../src/modules/villa-documents/index.js";
+import { removeStoredFiles, removeVillaDocuments } from "../../../src/modules/villa-documents/index.js";
 
 const ctx: RequestContext = { locale: "en", ip: "203.0.113.5", userAgent: "vitest", requestId: "req-1" };
 const ctxAr: RequestContext = { ...ctx, locale: "ar" };
@@ -151,10 +152,30 @@ function makeRepo() {
     updateScalars: vi.fn(),
     lockVersion: vi.fn(),
     delete: vi.fn(),
+    deletionImpact: vi.fn(),
+    fileKeysOf: vi.fn(),
   };
 }
 
 let repo: ReturnType<typeof makeRepo>;
+// A villa with nothing else: what deleting it removes with it.
+const NOTHING_ELSE = {
+  openWorks: 0,
+  smallWorks: 0,
+  siteReports: 0,
+  labour: 0,
+  deliveries: 0,
+  materialOrders: 0,
+  ownerNotes: 0,
+  foremanMissions: 0,
+  payments: 0,
+  progressPayments: 0,
+  variationOrders: 0,
+  overheadExpenses: 0,
+  documents: 0,
+  images: 0,
+  inspectionReports: 0,
+};
 let service: VillasService;
 const auditCalls = () => vi.mocked(audit.record).mock.calls;
 const auditEntry = (index = 0) => auditCalls()[index]?.[1];
@@ -203,6 +224,9 @@ beforeEach(() => {
   progressPayments.mockReset();
   progressPayments.mockResolvedValue(0);
   repo = makeRepo();
+  repo.deletionImpact.mockResolvedValue(NOTHING_ELSE);
+  repo.fileKeysOf.mockResolvedValue([]);
+  vi.mocked(removeStoredFiles).mockReset();
   repo.lockVersion.mockResolvedValue(1);
   repo.updateScalars.mockResolvedValue(true);
   repo.delete.mockResolvedValue(true);
@@ -1490,147 +1514,49 @@ describe("remove", () => {
         startDate: "2026-01-05",
         budgetMinor: 900,
         currency: "EGP",
+        removed: NOTHING_ELSE,
       },
     });
     expect(auditEntry()?.after).toBeUndefined();
   });
 
-  describe("a villa with open works", () => {
-    it("is refused with 409 VILLA_HAS_RECORDS, translated, when any were typed in by hand: nothing is deleted or audited", async () => {
+  describe("a villa with records", () => {
+    it("is deleted with everything that belongs to it, counted in the audit entry, after the villa is locked", async () => {
       repo.findSnapshot.mockResolvedValue(snapshotRow());
-      manualItems.mockResolvedValue(2);
-
-      expect(await failure(service.remove(actor, "villa-1", ctxAr))).toMatchObject({
-        statusCode: 409,
-        code: "VILLA_HAS_RECORDS",
-        message:
-          "هذه الفيلا بها أعمال مفتوحة أُضيفت يدويًا أو أعمال صغيرة يومية أو تقارير موقع أو عمالة يومية أو توريدات مواد. احذفها أولاً",
-      });
-      expect(repo.delete).not.toHaveBeenCalled();
-      expect(audit.record).not.toHaveBeenCalled();
-      expect(removeVillaDocuments).not.toHaveBeenCalled();
-    });
-
-    it("counts only the MANUAL works of this villa, after the villa is locked", async () => {
-      repo.findSnapshot.mockResolvedValue(snapshotRow());
+      const removed = { ...NOTHING_ELSE, openWorks: 4, smallWorks: 2, payments: 1, ownerNotes: 3 };
+      repo.deletionImpact.mockResolvedValue(removed);
       const order: string[] = [];
       repo.lockVersion.mockImplementation(async () => (order.push("lock"), 1));
-      manualItems.mockImplementation(async () => (order.push("count"), 0));
-      smallWorks.mockImplementation(async () => (order.push("small works"), 0));
-      siteReports.mockImplementation(async () => (order.push("site reports"), 0));
-      labour.mockImplementation(async () => (order.push("daily labour"), 0));
-      deliveries.mockImplementation(async () => (order.push("deliveries"), 0));
-      ownerNotes.mockImplementation(async () => (order.push("owner notes"), 0));
-      foremanMissions.mockImplementation(async () => (order.push("foreman missions"), 0));
-      payments.mockImplementation(async () => (order.push("payments"), 0));
-      variationOrders.mockImplementation(async () => (order.push("variation orders"), 0));
-      expenses.mockImplementation(async () => (order.push("additional expenses"), 0));
-      progressPayments.mockImplementation(async () => (order.push("progress payments"), 0));
-      repo.delete.mockImplementation(async () => (order.push("delete"), true));
+      repo.deletionImpact.mockImplementation(async () => (order.push("count"), removed));
+
+      await expect(service.remove(actor, "villa-1", ctx)).resolves.toBeUndefined();
+
+      expect(order).toEqual(["lock", "count"]);
+      expect(repo.deletionImpact).toHaveBeenCalledWith("villa-1", tx);
+      expect(repo.delete).toHaveBeenCalledWith("villa-1", 1, tx);
+      expect(auditEntry()?.before).toMatchObject({ villaNumber: "P-001", removed });
+    });
+
+    it("removes the stored files of what went with it, after the commit, and never when the delete fails", async () => {
+      repo.findSnapshot.mockResolvedValue(snapshotRow());
+      repo.fileKeysOf.mockResolvedValue(["payments/a.pdf", "variation-orders/b.png"]);
+      const order: string[] = [];
+      repo.transaction.mockImplementation(async (work: (client: Db) => Promise<unknown>) => {
+        const result = await work(tx);
+        order.push("committed");
+        return result;
+      });
+      vi.mocked(removeStoredFiles).mockImplementation(async () => void order.push("files"));
 
       await service.remove(actor, "villa-1", ctx);
 
-      expect(manualItems).toHaveBeenCalledWith({ where: { villaId: "villa-1", source: "MANUAL" } });
-      expect(smallWorks).toHaveBeenCalledWith({ where: { villaId: "villa-1" } });
-      expect(siteReports).toHaveBeenCalledWith({ where: { villaId: "villa-1" } });
-      expect(labour).toHaveBeenCalledWith({ where: { villaId: "villa-1" } });
-      expect(deliveries).toHaveBeenCalledWith({ where: { villaId: "villa-1" } });
-      expect(ownerNotes).toHaveBeenCalledWith({ where: { villaId: "villa-1" } });
-      expect(foremanMissions).toHaveBeenCalledWith({ where: { villaId: "villa-1" } });
-      expect(order).toEqual([
-        "lock",
-        "count",
-        "small works",
-        "site reports",
-        "daily labour",
-        "deliveries",
-        "owner notes",
-        "foreman missions",
-        "payments",
-        "variation orders",
-        "additional expenses",
-        "progress payments",
-        "delete",
-      ]);
-    });
+      expect(removeStoredFiles).toHaveBeenCalledWith(["payments/a.pdf", "variation-orders/b.png"]);
+      expect(order).toEqual(["committed", "files"]);
 
-    it("is refused with 409 VILLA_HAS_RECORDS when it has an additional expense: nothing is deleted", async () => {
-      repo.findSnapshot.mockResolvedValue(snapshotRow());
-      expenses.mockResolvedValue(1);
-
-      expect(await failure(service.remove(actor, "villa-1", ctx))).toMatchObject({
-        statusCode: 409,
-        code: "VILLA_HAS_RECORDS",
-      });
-      expect(expenses).toHaveBeenCalledWith({ where: { villaId: "villa-1" } });
-      expect(repo.delete).not.toHaveBeenCalled();
-    });
-
-    it("is refused with 409 VILLA_HAS_RECORDS when it has an owner note: nothing is deleted", async () => {
-      repo.findSnapshot.mockResolvedValue(snapshotRow());
-      ownerNotes.mockResolvedValue(1);
-
-      expect(await failure(service.remove(actor, "villa-1", ctx))).toMatchObject({
-        statusCode: 409,
-        code: "VILLA_HAS_RECORDS",
-      });
-      expect(repo.delete).not.toHaveBeenCalled();
-    });
-
-    it("is refused with 409 VILLA_HAS_RECORDS when it has a material delivery: nothing is deleted", async () => {
-      repo.findSnapshot.mockResolvedValue(snapshotRow());
-      deliveries.mockResolvedValue(1);
-
-      expect(await failure(service.remove(actor, "villa-1", ctx))).toMatchObject({
-        statusCode: 409,
-        code: "VILLA_HAS_RECORDS",
-      });
-      expect(repo.delete).not.toHaveBeenCalled();
-    });
-
-    it("is refused with 409 VILLA_HAS_RECORDS when it has a daily labour row, whatever else it has: nothing is deleted or audited", async () => {
-      repo.findSnapshot.mockResolvedValue(snapshotRow());
-      labour.mockResolvedValue(1);
-
-      expect(await failure(service.remove(actor, "villa-1", ctx))).toMatchObject({
-        statusCode: 409,
-        code: "VILLA_HAS_RECORDS",
-        message:
-          "This villa has open works that were added by hand, daily small works, site reports, daily labour or material deliveries. Delete them first",
-      });
-      expect(repo.delete).not.toHaveBeenCalled();
-      expect(audit.record).not.toHaveBeenCalled();
-      expect(removeVillaDocuments).not.toHaveBeenCalled();
-    });
-
-    it("is refused with 409 VILLA_HAS_RECORDS when it has a site report, whatever else it has: nothing is deleted or audited", async () => {
-      repo.findSnapshot.mockResolvedValue(snapshotRow());
-      siteReports.mockResolvedValue(1);
-
-      expect(await failure(service.remove(actor, "villa-1", ctx))).toMatchObject({
-        statusCode: 409,
-        code: "VILLA_HAS_RECORDS",
-        message:
-          "This villa has open works that were added by hand, daily small works, site reports, daily labour or material deliveries. Delete them first",
-      });
-      expect(repo.delete).not.toHaveBeenCalled();
-      expect(audit.record).not.toHaveBeenCalled();
-      expect(removeVillaDocuments).not.toHaveBeenCalled();
-    });
-
-    it("is refused with 409 VILLA_HAS_RECORDS when it has a daily small work, whatever its open works: nothing is deleted or audited", async () => {
-      repo.findSnapshot.mockResolvedValue(snapshotRow());
-      smallWorks.mockResolvedValue(1);
-
-      expect(await failure(service.remove(actor, "villa-1", ctx))).toMatchObject({
-        statusCode: 409,
-        code: "VILLA_HAS_RECORDS",
-        message:
-          "This villa has open works that were added by hand, daily small works, site reports, daily labour or material deliveries. Delete them first",
-      });
-      expect(repo.delete).not.toHaveBeenCalled();
-      expect(audit.record).not.toHaveBeenCalled();
-      expect(removeVillaDocuments).not.toHaveBeenCalled();
+      vi.mocked(removeStoredFiles).mockClear();
+      repo.delete.mockRejectedValueOnce(new Error("connection lost"));
+      await expect(service.remove(actor, "villa-1", ctx)).rejects.toThrow("connection lost");
+      expect(removeStoredFiles).not.toHaveBeenCalled();
     });
 
     it("does not look at the daily reports at all: they belong to a contractor, not to a villa", async () => {
@@ -1640,26 +1566,18 @@ describe("remove", () => {
 
       expect(reports).not.toHaveBeenCalled();
     });
+  });
 
-    it("answers the same 409 when a report slipped in after the counts and the foreign key stops the delete", async () => {
+  describe("deletionImpact", () => {
+    it("answers what deleting the villa would remove, and 404 for an unknown villa", async () => {
       repo.findSnapshot.mockResolvedValue(snapshotRow());
-      repo.delete.mockRejectedValueOnce(Object.assign(new Error("Prisma P2003"), { code: "P2003" }));
+      const impact = { ...NOTHING_ELSE, openWorks: 7, images: 2 };
+      repo.deletionImpact.mockResolvedValue(impact);
 
-      expect(await failure(service.remove(actor, "villa-1", ctx))).toMatchObject({
-        statusCode: 409,
-        code: "VILLA_HAS_RECORDS",
-      });
-      expect(audit.record).not.toHaveBeenCalled();
-      expect(removeVillaDocuments).not.toHaveBeenCalled();
-    });
+      expect(await service.deletionImpact("villa-1", ctx)).toEqual(impact);
 
-    it("is deleted when it has none: the automatic ones go with it", async () => {
-      repo.findSnapshot.mockResolvedValue(snapshotRow());
-      manualItems.mockResolvedValue(0);
-
-      await expect(service.remove(actor, "villa-1", ctx)).resolves.toBeUndefined();
-
-      expect(repo.delete).toHaveBeenCalledTimes(1);
+      repo.findSnapshot.mockResolvedValue(null);
+      expect(await failure(service.deletionImpact("x", ctx))).toMatchObject({ code: "VILLA_NOT_FOUND" });
     });
   });
 

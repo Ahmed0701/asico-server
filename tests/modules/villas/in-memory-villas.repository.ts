@@ -10,6 +10,7 @@ import {
   type VillaSort,
 } from "../../../src/modules/villas/dto/villas.dto.js";
 import type {
+  VillaDeletionImpact,
   Db,
   ImportRefs,
   InspectionMark,
@@ -692,6 +693,34 @@ export class InMemoryVillasRepository implements VillasRepository {
     villaTables.documents = villaTables.documents.filter((d) => d.villaId !== id);
     progressTables.rows = progressTables.rows.filter((r) => r.villaId !== id);
     workItemTables.items = workItemTables.items.filter((item) => item.villaId !== id);
+    smallWorkTables.works = smallWorkTables.works.filter((work) => work.villaId !== id);
+    siteReportTables.reports = siteReportTables.reports.filter((report) => report.villaId !== id);
+    dailyLabourTables.rows = dailyLabourTables.rows.filter((row) => row.villaId !== id);
     return true;
+  }
+
+  // The tables kept here; the others (deliveries, payments...) are not modelled in memory.
+  async deletionImpact(id: string): Promise<VillaDeletionImpact> {
+    return {
+      openWorks: workItemTables.items.filter((item) => item.villaId === id).length,
+      smallWorks: smallWorkTables.count({ villaId: id }),
+      siteReports: siteReportTables.count({ villaId: id }),
+      labour: dailyLabourTables.count({ villaId: id }),
+      deliveries: 0,
+      materialOrders: 0,
+      ownerNotes: 0,
+      foremanMissions: 0,
+      payments: 0,
+      progressPayments: 0,
+      variationOrders: 0,
+      overheadExpenses: 0,
+      documents: villaTables.documents.filter((document) => document.villaId === id).length,
+      images: 0,
+      inspectionReports: 0,
+    };
+  }
+
+  async fileKeysOf(): Promise<string[]> {
+    return [];
   }
 }

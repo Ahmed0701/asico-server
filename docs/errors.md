@@ -128,7 +128,6 @@ See [write-safety.md](write-safety.md).
 | `VILLA_ENGINEER_OUT_OF_SCOPE`         | 422    | A user linked to an electrical engineer giving a villa to another engineer.                                                                               |
 | `VILLA_NUMBER_TAKEN`                  | 409    | Another villa has this number.                                                                                                                            |
 | `VILLA_PLOT_TAKEN`                    | 409    | Another villa is on this area, block and plot.                                                                                                            |
-| `VILLA_HAS_RECORDS`                   | 409    | The villa has open works added by hand, small works, site reports, labour, or additional expenses: delete them first. (Daily reports belong to no villa.) |
 | `VILLA_ALREADY_MEW_FOLLOW_UP`         | 409    | Putting a villa on MEW follow up that is already on it.                                                                                                   |
 | `VILLA_NOT_MEW_FOLLOW_UP`             | 409    | Taking a villa off MEW follow up that is not on it.                                                                                                       |
 | `VILLA_ALREADY_MEW_INSPECTION`        | 409    | Putting a villa on MEW inspection that is already on it.                                                                                                  |

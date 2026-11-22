@@ -1317,39 +1317,14 @@ describe("GET /daily-labour", () => {
 });
 
 describe("deleting a villa that has labour rows", () => {
-  it("is refused with 409 VILLA_HAS_RECORDS, translated; the villa and the row stay", async () => {
+  it("deletes the villa with its labour rows; another villa's rows stay", async () => {
     await made();
-
-    const res = await send("delete", `/villas/${villa.id}`, { language: "ar" });
-
-    expect(res.status).toBe(409);
-    expect(res.body).toMatchObject({
-      code: "VILLA_HAS_RECORDS",
-      message:
-        "هذه الفيلا بها أعمال مفتوحة أُضيفت يدويًا أو أعمال صغيرة يومية أو تقارير موقع أو عمالة يومية أو توريدات مواد. احذفها أولاً",
-    });
-    expect(villaTables.villas.some((v) => v.id === villa.id)).toBe(true);
-    expect(dailyLabourTables.rows).toHaveLength(1);
-  });
-
-  it("names daily labour in English", async () => {
-    await made();
-
-    const res = await send("delete", `/villas/${villa.id}`);
-
-    expect(res.body.message).toBe(
-      "This villa has open works that were added by hand, daily small works, site reports, daily labour or material deliveries. Delete them first",
-    );
-  });
-
-  it("is allowed again once its rows are deleted, and another villa's rows do not matter", async () => {
-    const row = await made();
     await made({ villaId: other.id, contractorId: delta.id });
-    await send("delete", `/daily-labour/${row.id}`);
 
     const res = await send("delete", `/villas/${villa.id}`);
 
     expect(res.status).toBe(204);
-    expect(dailyLabourTables.rows).toHaveLength(1);
+    expect(villaTables.villas.some((v) => v.id === villa.id)).toBe(false);
+    expect(dailyLabourTables.rows.map((row) => row.villaId)).toEqual([other.id]);
   });
 });

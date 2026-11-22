@@ -126,6 +126,11 @@ export class VillasController {
     res.status(200).json({ data: villa });
   };
 
+  // What deleting the villa would remove with it, for the confirmation.
+  deletionImpact = async (req: Request, res: Response): Promise<void> => {
+    res.status(200).json({ data: await this.service.deletionImpact(idOf(req), contextOf(req)) });
+  };
+
   remove = async (req: Request, res: Response): Promise<void> => {
     await this.service.remove(actorOf(req), idOf(req), contextOf(req), req.expectedVersion);
     res.status(204).end();

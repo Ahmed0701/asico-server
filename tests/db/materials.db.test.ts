@@ -169,7 +169,7 @@ describe.skipIf(!RUN)("materials on a real database (scratch schema)", () => {
     expect(await new ItemsRepository().findByName("SWITCHGEAR", "MSB_Box")).toBeNull();
   });
 
-  it("refuses a zero quantity, deleting an item that is on a delivery, and deleting a villa with deliveries", async () => {
+  it("refuses a zero quantity and deleting an item that is on a delivery; a villa's deliveries go with it", async () => {
     const msb = await item("MSB Box");
     const delivery = (await q(`SELECT "id" FROM "MaterialDelivery" WHERE "noteNumber" = 'DN-2'`)).rows[0].id;
 
@@ -182,9 +182,11 @@ describe.skipIf(!RUN)("materials on a real database (scratch schema)", () => {
     await expect(q(`DELETE FROM "MaterialItem" WHERE "id" = $1`, [msb])).rejects.toSatisfy(
       (err: { code?: string }) => RESTRICT_CODES.includes(err.code ?? ""),
     );
-    await expect(q(`DELETE FROM "Villa" WHERE "id" = 'v2'`)).rejects.toSatisfy((err: { code?: string }) =>
-      RESTRICT_CODES.includes(err.code ?? ""),
+    // Deleting the villa takes them with it: the foreign key cascades (c).
+    const rule = await q(
+      `SELECT "confdeltype" FROM pg_constraint WHERE "conname" = 'MaterialDelivery_villaId_fkey'`,
     );
+    expect(rule.rows[0].confdeltype).toBe("c");
   });
 
   it("deletes a delivery's lines with it", async () => {

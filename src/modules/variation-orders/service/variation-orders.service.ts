@@ -7,6 +7,7 @@ import { assertVersion, versionConflict } from "../../../core/concurrency/versio
 import { AppError } from "../../../core/errors/AppError.js";
 import { t, type MessageKey } from "../../../core/i18n/index.js";
 import type { Actor, RequestContext } from "../../../core/middleware/requestContext.js";
+import { currentVillaScope } from "../../../core/scope/villa-scope.js";
 import { LocalDiskStorage } from "../../../core/storage/LocalDiskStorage.js";
 import type { StorageService } from "../../../core/storage/StorageService.js";
 import { localDayOf } from "../../../shared/utils/deadline.js";
@@ -107,7 +108,8 @@ export class VariationOrdersService {
             voNumber: input.voNumber,
             amountMinor: BigInt(input.amountMinor),
             dateAdded: input.dateAdded ?? asDay(this.today()),
-            status: input.status ?? "PENDING",
+            // An electrical engineer never sees the payments: what it adds is pending, and marked paid by someone else.
+            status: currentVillaScope() ? "PENDING" : (input.status ?? "PENDING"),
             notes: input.notes ?? null,
           },
           tx,

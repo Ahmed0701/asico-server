@@ -399,11 +399,12 @@ describe("deliveries", () => {
     }
   });
 
-  it("keeps a villa that has deliveries from being deleted", async () => {
+  // They go with it (the foreign key cascades: see the database tests).
+  it("lets a villa that has deliveries be deleted", async () => {
     const { villa, switchgear, msbBox } = seed();
     addDelivery({ villaId: villa.id, factoryId: switchgear.id, lines: one(msbBox.id) });
 
-    expect((await send("delete", `/villas/${villa.id}`)).body.code).toBe("VILLA_HAS_RECORDS");
+    expect((await send("delete", `/villas/${villa.id}`)).status).toBe(204);
   });
 });
 

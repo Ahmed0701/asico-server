@@ -382,8 +382,12 @@ describe.skipIf(!RUN)("monthly payments on a real database (scratch schema)", ()
     for (const item of history.items) await service.undo(admin, item.id, ctx);
   });
 
-  it("keeps a villa with payments, and the database checks the paid progress", async () => {
-    await expect(q(`DELETE FROM "Villa" WHERE "id" = 'v2'`)).rejects.toThrow();
+  it("lets a villa's payments go with it, and the database checks the paid progress", async () => {
+    // Deleting the villa takes them with it: the foreign key cascades (c).
+    const rule = await q(
+      `SELECT "confdeltype" FROM pg_constraint WHERE "conname" = 'ProgressPayment_villaId_fkey'`,
+    );
+    expect(rule.rows[0].confdeltype).toBe("c");
     await expect(
       q(
         `INSERT INTO "ProgressPayment" ("id","villaId","ratioTenths","amountMinor","workOrderMinor") VALUES ('x','v10',1001,0,0)`,

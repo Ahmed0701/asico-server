@@ -22,6 +22,23 @@ const select = {
 
 export type RecipientRow = Prisma.NotificationRecipientGetPayload<{ select: typeof select }>;
 
+// A notification whose subject is finished leaves the list and the unread count: a small work or an open work that is done,
+// an owner note or a foreman mission marked done, a payment paid. It is hidden, not deleted, so reopening the subject brings
+// it back.
+const STILL_OPEN: Prisma.NotificationRecipientWhereInput = {
+  notification: {
+    NOT: {
+      OR: [
+        { smallWork: { is: { status: "DONE" } } },
+        { workItem: { is: { status: "DONE" } } },
+        { ownerNote: { is: { doneAt: { not: null } } } },
+        { foremanMission: { is: { doneAt: { not: null } } } },
+        { payment: { is: { status: "PAID" } } },
+      ],
+    },
+  },
+};
+
 // A user's own notifications: every query is scoped by the user, so nobody reads or marks another user's.
 export class NotificationsRepository {
   async list(
@@ -29,7 +46,11 @@ export class NotificationsRepository {
     { unread, skip, take }: { unread: boolean; skip: number; take: number },
     db: Db = prisma,
   ): Promise<{ rows: RecipientRow[]; total: number; unreadCount: number }> {
-    const where: Prisma.NotificationRecipientWhereInput = { userId, ...(unread ? { readAt: null } : {}) };
+    const where: Prisma.NotificationRecipientWhereInput = {
+      userId,
+      ...(unread ? { readAt: null } : {}),
+      ...STILL_OPEN,
+    };
     const [rows, total, unreadCount] = await Promise.all([
       db.notificationRecipient.findMany({
         where,
@@ -40,7 +61,7 @@ export class NotificationsRepository {
         take,
       }),
       db.notificationRecipient.count({ where }),
-      db.notificationRecipient.count({ where: { userId, readAt: null } }),
+      db.notificationRecipient.count({ where: { userId, readAt: null, ...STILL_OPEN } }),
     ]);
     return { rows, total, unreadCount };
   }

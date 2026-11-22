@@ -116,44 +116,34 @@ const send = async (
 const auditRows = () => store.auditRows as unknown as Record<string, unknown>[];
 
 describe("deleting a villa", () => {
-  it("is refused with 409 VILLA_HAS_RECORDS, translated, while it has an open work typed in by hand", async () => {
-    addWorkItem({ villaId: villa.id });
-
-    const res = await send("delete", `/villas/${villa.id}`, { language: "ar" });
-
-    expect(res.status).toBe(409);
-    expect(res.body).toMatchObject({
-      code: "VILLA_HAS_RECORDS",
-      message:
-        "هذه الفيلا بها أعمال مفتوحة أُضيفت يدويًا أو أعمال صغيرة يومية أو تقارير موقع أو عمالة يومية أو توريدات مواد. احذفها أولاً",
-    });
-    expect(villaTables.villas.some((v) => v.id === villa.id)).toBe(true);
-    expect(workItemTables.items).toHaveLength(1);
-    expect(progressTables.rows.some((r) => r.villaId === villa.id)).toBe(true);
-    expect(auditRows()).toHaveLength(0);
-  });
-
-  it("is refused for several open works too", async () => {
+  it("deletes it with its open works and progress, and audits what went with it", async () => {
     addWorkItem({ villaId: villa.id, elecPhaseId: phases[0]!.id });
     addWorkItem({ villaId: villa.id, elecPhaseId: phases[1]!.id });
 
-    expect((await send("delete", `/villas/${villa.id}`)).status).toBe(409);
-    expect(workItemTables.items).toHaveLength(2);
-  });
-
-  it("goes through once the manual items are deleted", async () => {
-    const manual = addWorkItem({ villaId: villa.id });
-    expect((await send("delete", `/villas/${villa.id}`)).status).toBe(409);
-
-    expect((await send("delete", `/open-works/${manual.id}`)).status).toBe(204);
     const res = await send("delete", `/villas/${villa.id}`);
 
     expect(res.status).toBe(204);
     expect(villaTables.villas.some((v) => v.id === villa.id)).toBe(false);
+    expect(workItemTables.items).toHaveLength(0);
+    expect(progressTables.rows.some((r) => r.villaId === villa.id)).toBe(false);
+    expect(auditRows()[0]).toMatchObject({
+      action: "villa.delete",
+      before: { removed: expect.objectContaining({ openWorks: 2 }) },
+    });
   });
 
   it("is not stopped by a villa without any open work", async () => {
     expect((await send("delete", `/villas/${villa.id}`)).status).toBe(204);
+  });
+
+  it("tells, before deleting, what would go with the villa (villas:delete)", async () => {
+    addWorkItem({ villaId: villa.id });
+
+    const res = await send("get", `/villas/${villa.id}/deletion-impact`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({ openWorks: 1, smallWorks: 0, payments: 0 });
+    expect(villaTables.villas.some((v) => v.id === villa.id)).toBe(true);
   });
 });
 

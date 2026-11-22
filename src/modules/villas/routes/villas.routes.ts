@@ -140,6 +140,14 @@ villasRouter.patch(
   ifMatch(),
   controller.setMewStates,
 );
+// What deleting the villa removes with it (its open works, small works, payments...), to show before confirming.
+villasRouter.get(
+  "/villas/:id/deletion-impact",
+  ...can(PERMISSIONS.VILLAS_DELETE),
+  validate(idParams, "params"),
+  controller.deletionImpact,
+);
+// Deletes the villa and everything that belongs to it.
 villasRouter.delete(
   "/villas/:id",
   ...can(PERMISSIONS.VILLAS_DELETE),

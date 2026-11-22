@@ -104,6 +104,7 @@ describe("migration order", () => {
       "mew_inspection_reports",
       "electrical_engineer_user",
       "multiple_admins",
+      "villa_delete_cascade",
     ]);
   });
 

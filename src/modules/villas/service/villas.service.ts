@@ -9,23 +9,11 @@ import { parseSort } from "../../../shared/query/sort.js";
 import { toDay } from "../../../shared/utils/day.js";
 import {
   foreignKeyConstraint,
-  isForeignKeyViolation,
   isRecordNotFound,
   uniqueViolationConstraint,
 } from "../../../shared/utils/index.js";
-import { countLabourOfVilla } from "../../daily-labour/repository/daily-labour-rows.js";
-import { countDeliveriesOfVilla } from "../../materials/repository/material-delivery-rows.js";
-import { countForemanMissionsOfVilla } from "../../foreman-missions/repository/foreman-mission-rows.js";
-import { countOwnerNotesOfVilla } from "../../owner-notes/repository/owner-note-rows.js";
-import { countPaymentsOfVilla } from "../../payments/repository/payment-rows.js";
-import {
-  countPendingVariationOrdersOfVilla,
-  countVariationOrdersOfVilla,
-} from "../../variation-orders/repository/variation-order-rows.js";
-import { countManualItemsOfVilla } from "../../open-works/repository/work-item-rows.js";
-import { countSiteReportsOfVilla } from "../../site-reports/repository/site-report-rows.js";
-import { countSmallWorksOfVilla } from "../../small-works/repository/small-work-rows.js";
-import { removeVillaDocuments } from "../../villa-documents/index.js";
+import { countPendingVariationOrdersOfVilla } from "../../variation-orders/repository/variation-order-rows.js";
+import { removeStoredFiles, removeVillaDocuments } from "../../villa-documents/index.js";
 import {
   DEFAULT_CURRENCY,
   VILLA_SORT_FIELDS,
@@ -51,6 +39,7 @@ import {
   type VillaListRow,
   type VillaPatch,
   type VillaMark,
+  type VillaDeletionImpact,
   type VillaSnapshotRow,
 } from "../repository/villas.repository.js";
 import type {
@@ -61,8 +50,6 @@ import type {
 } from "../validators/villas.validators.js";
 import { contractorChangeHooks, type ContractorChangeHook } from "./villa-hooks.js";
 import { buildVillaReferences, type VillaReferences } from "./villa-references.js";
-import { countOverheadExpensesOfVilla } from "../../overhead-expenses/repository/overhead-expenses.repository.js";
-import { countProgressPaymentsOfVilla } from "../../monthly-progress/repository/monthly-progress.repository.js";
 
 const DEFAULT_SORT: VillaSort = { field: "location", direction: "asc" };
 const ENTITY = "Villa";
@@ -111,11 +98,6 @@ function ownEngineerOf(requested: string | null | undefined, ctx: RequestContext
   if (requested !== scope.engineerId) throw engineerOutOfScope(ctx);
   return requested;
 }
-
-// Open works that people typed in for the villa, and any daily report, daily small work or site report, stop its deletion: they decide
-// first. The automatic open works go with it.
-const hasRecords = (ctx: RequestContext): AppError =>
-  fail(ctx, 409, "errors.villaHasRecords", "VILLA_HAS_RECORDS");
 
 // Marking a villa that is marked, or undoing one that is not, is a conflict with its current state, not a no-op.
 const alreadyMewFollowUp = (ctx: RequestContext): AppError =>
@@ -650,27 +632,16 @@ export class VillasService {
   async remove(actor: Actor, id: string, ctx: RequestContext, expectedVersion?: number): Promise<void> {
     // A user linked to an electrical engineer may change its villas, never delete one, whatever it was granted.
     if (currentVillaScope()) throw engineerCannotDelete(ctx);
+    let fileKeys: string[] = [];
     try {
       await this.repository.transaction(async (tx) => {
         const { snapshot: row, version } = await this.lock(id, expectedVersion, ctx, tx);
-        // The villa is locked, so no open work, small work, site report or labour row can be added for it between these counts and
-        // the delete (the foreign keys of the small works, site reports and labour are the backstop). Daily reports belong to
-        // contractors, not to villas, so they are not counted.
-        if (
-          (await countManualItemsOfVilla(id, tx)) > 0 ||
-          (await countSmallWorksOfVilla(id, tx)) > 0 ||
-          (await countSiteReportsOfVilla(id, tx)) > 0 ||
-          (await countLabourOfVilla(id, tx)) > 0 ||
-          (await countDeliveriesOfVilla(id, tx)) > 0 ||
-          (await countOwnerNotesOfVilla(id, tx)) > 0 ||
-          (await countForemanMissionsOfVilla(id, tx)) > 0 ||
-          (await countPaymentsOfVilla(id, tx)) > 0 ||
-          (await countVariationOrdersOfVilla(id, tx)) > 0 ||
-          (await countOverheadExpensesOfVilla(id, tx)) > 0 ||
-          (await countProgressPaymentsOfVilla(id, tx)) > 0
-        ) {
-          throw hasRecords(ctx);
-        }
+        // Everything that belongs to the villa goes with it (the foreign keys cascade): its open works, small works, site
+        // reports, labour, deliveries, owner notes, foreman missions, payments, variation orders, expenses, documents and
+        // images. The villa is locked, so nothing is added for it between these reads and the delete. Daily reports belong to
+        // contractors, not to villas, and stay.
+        const removed = await this.repository.deletionImpact(id, tx);
+        fileKeys = await this.repository.fileKeysOf(id, tx);
         if (!(await this.repository.delete(id, version, tx))) {
           throw versionConflict(ctx.locale, (await this.repository.lockVersion(id, tx)) ?? version);
         }
@@ -681,7 +652,7 @@ export class VillasService {
             action: "villa.delete",
             entity: ENTITY,
             entityId: id,
-            before: toSnapshot(row),
+            before: { ...toSnapshot(row), removed },
           }),
         );
       });
@@ -689,13 +660,16 @@ export class VillasService {
       if (isRecordNotFound(err)) {
         throw notFound(ctx);
       }
-      // A report, small work or site report was saved after the counts above: the foreign key (onDelete: Restrict) still stops the delete.
-      if (isForeignKeyViolation(err)) {
-        throw hasRecords(ctx);
-      }
       throw err;
     }
+    await removeStoredFiles(fileKeys);
     await removeVillaDocuments(id);
+  }
+
+  // What deleting the villa would remove with it, for the confirmation (villas:delete).
+  async deletionImpact(id: string, ctx: RequestContext): Promise<VillaDeletionImpact> {
+    if (!(await this.repository.findSnapshot(id))) throw notFound(ctx);
+    return this.repository.deletionImpact(id);
   }
 
   // Locks the villa for this transaction, refuses a version the caller did not read, and returns the row as it is

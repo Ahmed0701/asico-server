@@ -30,6 +30,9 @@ import { PaymentsService } from "../../src/modules/payments/service/payments.ser
 import { SiteReportsService } from "../../src/modules/site-reports/service/site-reports.service.js";
 import { SmallWorksService } from "../../src/modules/small-works/service/small-works.service.js";
 import { UsersService } from "../../src/modules/users/service/users.service.js";
+import { requirePermission } from "../../src/core/middleware/requirePermission.js";
+import { VariationOrdersService } from "../../src/modules/variation-orders/service/variation-orders.service.js";
+import { VillasRepository } from "../../src/modules/villas/repository/villas.repository.js";
 import { VillasService } from "../../src/modules/villas/service/villas.service.js";
 
 const ctx = { locale: "en", requestId: "db-test", ip: "127.0.0.1", userAgent: "vitest" } as never;
@@ -386,5 +389,153 @@ describe.skipIf(!RUN)("the villa scope on a real database (scratch schema)", () 
       `SELECT count(*)::int AS n FROM "AuditLog" WHERE "action" = 'user.role_change' AND "entityId" = 'u9'`,
     );
     expect(audit.rows[0].n).toBe(2);
+  });
+
+  it("deleting a villa removes everything that belongs to it, and nothing of another villa", async () => {
+    const admin = { id: "admin", role: "ADMIN" } as never;
+    await q(
+      `INSERT INTO "Villa" ("id","villaNumber","block","plot","civilEngineerId","electricalEngineerId","contractorId","createdById","areaId","updatedAt")
+       VALUES ('vz','V-Z','B9','99','ce2','e1','c1','admin','area',now())`,
+    );
+    const rows: [string, string][] = [
+      [
+        "WorkItem",
+        `("id","villaId","elecPhaseId","source","updatedAt") VALUES ('wz','vz','${PH}','MANUAL',now())`,
+      ],
+      [
+        "DailySmallWork",
+        `("id","villaId","contractorId","startDate","endDate","description","updatedAt") VALUES ('swz','vz','c1','2026-11-01','2026-11-30','Z work',now())`,
+      ],
+      [
+        "SiteReport",
+        `("id","villaId","title","visitDate","inspector","type","rating","findings","updatedAt") VALUES ('srz','vz','Z visit','2026-11-02','Ali','INSPECTION',4,'ok',now())`,
+      ],
+      [
+        "DailyLabour",
+        `("id","villaId","labourDate","contractorId","labourCount","updatedAt") VALUES ('lz','vz','2026-11-03','c1',5,now())`,
+      ],
+      [
+        "ContractorPayment",
+        `("id","contractorId","villaId","amountMinor","updatedAt") VALUES ('pz','c1','vz',1000,now())`,
+      ],
+      [
+        "ContractorPaymentFile",
+        `("id","paymentId","key","name","mime","size") VALUES ('pfz','pz','payments/pz.pdf','r.pdf','application/pdf',1)`,
+      ],
+      ["OwnerNote", `("id","villaId","notes","updatedAt") VALUES ('onz','vz','note',now())`],
+      ["ForemanMission", `("id","villaId","notes","updatedAt") VALUES ('fmz','vz','mission',now())`],
+      [
+        "VariationOrder",
+        `("id","villaId","voNumber","amountMinor","dateAdded","updatedAt") VALUES ('voz','vz','VO-Z',500,'2026-11-04',now())`,
+      ],
+      [
+        "ProgressPayment",
+        `("id","villaId","ratioTenths","amountMinor","workOrderMinor") VALUES ('ppz','vz',100,1000,10000)`,
+      ],
+      [
+        "MaterialDelivery",
+        `("id","villaId","factoryId","deliveryDate","updatedAt") VALUES ('mdz','vz','sw','2026-11-05',now())`,
+      ],
+      [
+        "MaterialDeliveryNote",
+        `("id","deliveryId","key","name","mime","size") VALUES ('mnz','mdz','deliveries/mdz.pdf','n.pdf','application/pdf',1)`,
+      ],
+      [
+        "OverheadExpense",
+        `("id","villaId","type","description","amountMinor","expenseDate","updatedAt") VALUES ('oez','vz','OTHER','fuel',300,'2026-11-06',now())`,
+      ],
+      [
+        "VillaImage",
+        `("id","villaId","key","name","mime","size") VALUES ('viz','vz','villas/vz/images/a.png','a.png','image/png',1)`,
+      ],
+      [
+        "MewInspectionReport",
+        `("villaId","key","name","size","uploadedAt") VALUES ('vz','reports/vz.pdf','r.pdf',1,now())`,
+      ],
+    ];
+    for (const [table, values] of rows) await q(`INSERT INTO "${table}" ${values}`);
+
+    const villas = new VillasService();
+    const impact = await villas.deletionImpact("vz", ctx);
+    expect(impact).toMatchObject({
+      openWorks: 1,
+      smallWorks: 1,
+      siteReports: 1,
+      labour: 1,
+      payments: 1,
+      ownerNotes: 1,
+      foremanMissions: 1,
+      variationOrders: 1,
+      progressPayments: 1,
+      deliveries: 1,
+      overheadExpenses: 1,
+      images: 1,
+      inspectionReports: 1,
+    });
+    expect((await new VillasRepository().fileKeysOf("vz")).sort()).toEqual(
+      ["deliveries/mdz.pdf", "payments/pz.pdf", "reports/vz.pdf", "villas/vz/images/a.png"].sort(),
+    );
+    const otherBefore = (await q(`SELECT count(*)::int AS n FROM "WorkItem" WHERE "villaId" <> 'vz'`)).rows[0]
+      .n;
+
+    await villas.remove(admin, "vz", ctx);
+
+    for (const [table] of rows) {
+      const column =
+        table === "ContractorPaymentFile"
+          ? `"paymentId" = 'pz'`
+          : table === "MaterialDeliveryNote"
+            ? `"deliveryId" = 'mdz'`
+            : `"villaId" = 'vz'`;
+      expect((await q(`SELECT count(*)::int AS n FROM "${table}" WHERE ${column}`)).rows[0].n, table).toBe(0);
+    }
+    expect((await q(`SELECT count(*)::int AS n FROM "Villa" WHERE "id" = 'vz'`)).rows[0].n).toBe(0);
+    expect((await q(`SELECT count(*)::int AS n FROM "WorkItem" WHERE "villaId" <> 'vz'`)).rows[0].n).toBe(
+      otherBefore,
+    );
+    const audit = await q(
+      `SELECT "before" FROM "AuditLog" WHERE "action" = 'villa.delete' AND "entityId" = 'vz'`,
+    );
+    expect(audit.rows[0].before.removed).toMatchObject({ openWorks: 1, payments: 1, deliveries: 1 });
+  });
+
+  it("an electrical engineer adds a variation order to its own villa without villas:update, always pending", async () => {
+    // u1 (linked to e1) holds no villas:update.
+    expect(
+      (
+        await q(
+          `SELECT count(*)::int AS n FROM "UserPermission" up JOIN "Permission" p ON p."id" = up."permissionId" WHERE up."userId" = 'u1' AND p."code" = 'villas:update'`,
+        )
+      ).rows[0].n,
+    ).toBe(0);
+    const pass = (scoped: boolean, linkedEngineer: boolean) =>
+      new Promise<unknown>((resolve) => {
+        const run = () =>
+          void requirePermission("villas:update", { linkedEngineer })(
+            { user: { id: "u1", role: "EMPLOYEE" }, locale: "en" } as never,
+            {} as never,
+            resolve,
+          );
+        if (scoped) runWithVillaScope({ engineerId: "e1" }, run);
+        else run();
+      });
+    expect(await pass(true, true)).toBeUndefined();
+    expect(await pass(false, true)).toMatchObject({ statusCode: 403 });
+    expect(await pass(true, false)).toMatchObject({ statusCode: 403 });
+
+    const orders = new VariationOrdersService();
+    const engineer = { id: "u1", role: "EMPLOYEE" } as never;
+    const created = await asE1(() =>
+      orders.create(engineer, "va", { voNumber: "VO-E1", amountMinor: 1500, status: "PAID" } as never, ctx),
+    );
+    expect(created).toMatchObject({ voNumber: "VO-E1", status: "PENDING" });
+    // Another engineer's villa is out of its reach.
+    await q(
+      `INSERT INTO "Villa" ("id","villaNumber","block","plot","civilEngineerId","electricalEngineerId","contractorId","createdById","areaId","updatedAt")
+       VALUES ('vy','V-Y','B8','88','ce2','e2','c1','admin','area',now())`,
+    );
+    await expect(
+      asE1(() => orders.create(engineer, "vy", { voNumber: "VO-X", amountMinor: 1 } as never, ctx)),
+    ).rejects.toMatchObject({ statusCode: 404 });
   });
 });

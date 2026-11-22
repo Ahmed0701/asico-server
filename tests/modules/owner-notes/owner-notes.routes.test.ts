@@ -276,14 +276,14 @@ describe("DELETE /owner-notes/:id", () => {
 });
 
 describe("a villa with owner notes", () => {
-  it("is not deleted: 409 VILLA_HAS_RECORDS", async () => {
+  // They go with it (the foreign key cascades: see the database tests).
+  it("is deleted all the same", async () => {
     await create();
 
     const res = await request(app)
       .delete(`/api/v1/villas/${villa.id}`)
       .set(await as(admin));
 
-    expect(res.status).toBe(409);
-    expect(res.body.code).toBe("VILLA_HAS_RECORDS");
+    expect(res.status).toBe(204);
   });
 });

@@ -677,8 +677,99 @@ export class VillasRepository {
 
   // Document rows go with it (onDelete: Cascade).
   // False: the row was not at `version` any more.
+  // Everything that goes with the villa when it is deleted (the foreign keys cascade): for the confirmation and the audit.
+  async deletionImpact(id: string, db: Db = prisma): Promise<VillaDeletionImpact> {
+    const where = { villaId: id };
+    const [
+      openWorks,
+      smallWorks,
+      siteReports,
+      labour,
+      deliveries,
+      materialOrders,
+      ownerNotes,
+      foremanMissions,
+      payments,
+      progressPayments,
+      variationOrders,
+      overheadExpenses,
+      documents,
+      images,
+      inspectionReports,
+    ] = await Promise.all([
+      db.workItem.count({ where }),
+      db.dailySmallWork.count({ where }),
+      db.siteReport.count({ where }),
+      db.dailyLabour.count({ where }),
+      db.materialDelivery.count({ where }),
+      db.villaMaterialOrder.count({ where }),
+      db.ownerNote.count({ where }),
+      db.foremanMission.count({ where }),
+      db.contractorPayment.count({ where }),
+      db.progressPayment.count({ where }),
+      db.variationOrder.count({ where }),
+      db.overheadExpense.count({ where }),
+      db.villaDocument.count({ where }),
+      db.villaImage.count({ where }),
+      db.mewInspectionReport.count({ where }),
+    ]);
+    return {
+      openWorks,
+      smallWorks,
+      siteReports,
+      labour,
+      deliveries,
+      materialOrders,
+      ownerNotes,
+      foremanMissions,
+      payments,
+      progressPayments,
+      variationOrders,
+      overheadExpenses,
+      documents,
+      images,
+      inspectionReports,
+    };
+  }
+
+  // The stored files of everything that goes with the villa, to remove from disk once the delete has committed.
+  async fileKeysOf(id: string, db: Db = prisma): Promise<string[]> {
+    const [notes, receipts, orders, expenses, images, reports, documents] = await Promise.all([
+      db.materialDeliveryNote.findMany({ where: { delivery: { villaId: id } }, select: { key: true } }),
+      db.contractorPaymentFile.findMany({ where: { payment: { villaId: id } }, select: { key: true } }),
+      db.variationOrderFile.findMany({ where: { variationOrder: { villaId: id } }, select: { key: true } }),
+      db.overheadExpenseFile.findMany({ where: { expense: { villaId: id } }, select: { key: true } }),
+      db.villaImage.findMany({ where: { villaId: id }, select: { key: true } }),
+      db.mewInspectionReport.findMany({ where: { villaId: id }, select: { key: true } }),
+      db.villaDocument.findMany({ where: { villaId: id }, select: { storageKey: true } }),
+    ]);
+    return [
+      ...[notes, receipts, orders, expenses, images, reports].flat().map((row) => row.key),
+      ...documents.map((row) => row.storageKey),
+    ];
+  }
+
   async delete(id: string, version: number, db: Db = prisma): Promise<boolean> {
     const { count } = await db.villa.deleteMany({ where: { id, version } });
     return count === 1;
   }
 }
+
+// How many of each record go with a villa when it is deleted.
+export type VillaDeletionImpact = {
+  openWorks: number;
+  smallWorks: number;
+  siteReports: number;
+  labour: number;
+  deliveries: number;
+  materialOrders: number;
+  ownerNotes: number;
+  foremanMissions: number;
+  payments: number;
+  progressPayments: number;
+  variationOrders: number;
+  overheadExpenses: number;
+  documents: number;
+  images: number;
+  inspectionReports: number;
+};

@@ -1207,40 +1207,14 @@ describe("GET /site-reports", () => {
 });
 
 describe("deleting a villa that has site reports", () => {
-  it("is refused with 409 VILLA_HAS_RECORDS, translated; the villa and the site report stay", async () => {
+  it("deletes the villa with its site reports; another villa's site reports stay", async () => {
     await made();
-
-    const res = await send("delete", `/villas/${villa.id}`, { language: "ar" });
-
-    expect(res.status).toBe(409);
-    expect(res.body).toMatchObject({
-      code: "VILLA_HAS_RECORDS",
-      message:
-        "هذه الفيلا بها أعمال مفتوحة أُضيفت يدويًا أو أعمال صغيرة يومية أو تقارير موقع أو عمالة يومية أو توريدات مواد. احذفها أولاً",
-    });
-    expect(villaTables.villas.some((v) => v.id === villa.id)).toBe(true);
-    expect(siteReportTables.reports).toHaveLength(1);
-  });
-
-  it("says so in English too", async () => {
-    await made();
-
-    const res = await send("delete", `/villas/${villa.id}`);
-
-    expect(res.status).toBe(409);
-    expect(res.body.message).toBe(
-      "This villa has open works that were added by hand, daily small works, site reports, daily labour or material deliveries. Delete them first",
-    );
-  });
-
-  it("is allowed again once its site reports are deleted, and another villa's site reports do not matter", async () => {
-    const report = await made();
     await made({ villaId: bare.id });
-    await send("delete", `/site-reports/${report.id}`);
 
     const res = await send("delete", `/villas/${villa.id}`);
 
     expect(res.status).toBe(204);
-    expect(siteReportTables.reports).toHaveLength(1);
+    expect(villaTables.villas.some((v) => v.id === villa.id)).toBe(false);
+    expect(siteReportTables.reports.map((report) => report.villaId)).toEqual([bare.id]);
   });
 });

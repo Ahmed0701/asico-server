@@ -300,7 +300,6 @@
   "errors.workContractorInactive": "This contractor is inactive and cannot be assigned to an open work",
   "errors.workElecPhaseInactive": "This electrical phase is inactive and cannot be given to an open work",
   "errors.openWorkPhaseTaken": "This villa already has an open work for this electrical phase. Edit that open work instead of adding another",
-  "errors.villaHasRecords": "This villa has open works that were added by hand, daily small works, site reports, daily labour or material deliveries. Delete them first",
   "errors.smallWorkNotFound": "Daily small work not found",
   "errors.smallWorkContractorInactive": "This contractor is inactive and cannot be given a daily small work",
   "errors.smallWorkDateRange": "The end date cannot be before the start date",
