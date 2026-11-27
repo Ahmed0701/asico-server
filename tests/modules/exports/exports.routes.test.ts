@@ -1525,6 +1525,19 @@ describe("rate limit", () => {
     expect(JSON.parse(third.body.toString())).toMatchObject({ code: "TOO_MANY_REQUESTS" });
   });
 
+  it("does not count asking only for the column titles (describe=columns), which makes no file", async () => {
+    env.EXPORT_RATE_LIMIT_MAX = 1;
+    const user = employee("describe@example.test", "villas:export");
+
+    for (let i = 0; i < 5; i++) {
+      const res = await download("/villas/export?format=xlsx&describe=columns", user);
+      expect(res.status).toBe(200);
+      expect(JSON.parse(res.body.toString()).data.columns[0]).toBe("Villa Number");
+    }
+    expect((await download("/villas/export?format=xlsx&columns=Villa%20Number", user)).status).toBe(200);
+    expect((await download("/villas/export?format=xlsx", user)).status).toBe(429);
+  });
+
   it("counts each user separately, even from the same address", async () => {
     env.EXPORT_RATE_LIMIT_MAX = 1;
     const a = employee("a@example.test", "villas:export");

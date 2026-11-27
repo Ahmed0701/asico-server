@@ -71,6 +71,11 @@ const EXPECTED_CODES = [
   "owner-notes:create",
   "owner-notes:update",
   "owner-notes:delete",
+  "store:read",
+  "store:create",
+  "store:update",
+  "store:delete",
+  "store:import",
   "overhead:read",
   "overhead:create",
   "overhead:update",
@@ -103,7 +108,7 @@ const EXPECTED_CODES = [
 describe("permission codes", () => {
   it("are exactly the approved list", () => {
     expect([...PERMISSION_CODES].sort()).toEqual([...EXPECTED_CODES].sort());
-    expect(PERMISSION_CODES).toHaveLength(96);
+    expect(PERMISSION_CODES).toHaveLength(101);
   });
 
   it("are unique and shaped resource:action", () => {

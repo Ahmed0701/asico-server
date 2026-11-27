@@ -69,7 +69,7 @@ export const permissionCodes = z
     }),
     { error: "validation.invalid" },
   )
-  .max(100, { error: "validation.invalid" })
+  .max(KNOWN_PERMISSIONS.size, { error: "validation.invalid" })
   .transform((codes) => [...new Set(codes)]);
 
 // Route params for `/something/:id`.

@@ -18,9 +18,11 @@ import { exportQuery, type ParsedExport } from "../../src/modules/exports/valida
 import { listOpenWorksQuerySchema } from "../../src/modules/open-works/index.js";
 import { listSiteReportsQuerySchema } from "../../src/modules/site-reports/index.js";
 import { listSmallWorksQuerySchema } from "../../src/modules/small-works/index.js";
+import { listStoreItemsQuerySchema, listStoreMovementsQuerySchema } from "../../src/modules/store/index.js";
 import { listVillasQuerySchema } from "../../src/modules/villas/index.js";
+import { monthlyProgressQuerySchema } from "../../src/modules/monthly-progress/index.js";
 
-// The twelve exports and the seven import templates, produced by the real code over empty data, so a test can read the header each
+// The thirteen exports and the seven import templates, produced by the real code over empty data, so a test can read the header each
 // one writes. The caller mocks the audit and the database (see the tests that use this).
 
 const ctx: RequestContext = { locale: "en", ip: "203.0.113.5", userAgent: "vitest", requestId: "req" };
@@ -39,6 +41,13 @@ const empty = () => ({ list: vi.fn(async () => ({ items: [], meta: { total: 0 } 
 function service(): ExportsService {
   return new ExportsService({
     villas: { ...empty(), referenceBook: async () => names } as never,
+    monthlyProgress: {
+      list: vi.fn(async () => ({
+        items: [],
+        meta: { total: 0 },
+        summary: { villaCount: 0, owedCount: 0, totalDueMinor: 0, missingWorkOrderCount: 0, contractors: [] },
+      })),
+    } as never,
     contractors: {
       ...empty(),
       summary: vi.fn(async () => ({
@@ -59,6 +68,15 @@ function service(): ExportsService {
     smallWorks: empty() as never,
     siteReports: empty() as never,
     dailyLabour: empty() as never,
+    store: {
+      warehouses: vi.fn(async () => [{ id: "w1", name: "Mutlaa" }]),
+      listItems: vi.fn(async () => ({
+        items: [],
+        meta: { total: 0 },
+        summary: { itemCount: 0, lowCount: 0, outCount: 0 },
+      })),
+      listMovements: vi.fn(async () => ({ items: [], meta: { total: 0 } })),
+    } as never,
     now: () => NOW,
   });
 }
@@ -121,9 +139,24 @@ export const EXPORTS: { route: string; summaryLines: number; run: Run }[] = [
     run: (s) => s.areasExport(parse(listAreasQuerySchema), actor, ctx),
   },
   {
+    route: "/store/items/export",
+    summaryLines: 0,
+    run: (s) => s.storeItemsExport(parse(listStoreItemsQuerySchema), actor, ctx),
+  },
+  {
+    route: "/store/movements/export",
+    summaryLines: 0,
+    run: (s) => s.storeMovementsExport(parse(listStoreMovementsQuerySchema), actor, ctx),
+  },
+  {
     route: "/contractors/:id/summary/export",
     summaryLines: 3,
     run: (s) => s.contractorSummaryExport(CONTRACTOR, parse(contractorSummaryQuerySchema), actor, ctx),
+  },
+  {
+    route: "/monthly-progress/export",
+    summaryLines: 4,
+    run: (s) => s.monthlyPaymentsExport(parse(monthlyProgressQuerySchema), actor, ctx),
   },
   {
     route: "/audit-logs/export",

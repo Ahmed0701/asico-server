@@ -206,6 +206,10 @@ export const writeXlsx: ExportWriter = async (document: ExportDocument, out: Wri
         row.getCell(index + 1).numFmt = amountNumberFormat(count);
       }
     });
+    document.columns.forEach((column, index) => {
+      const color = column.textColor?.(String(cells[index] ?? ""));
+      if (color) row.getCell(index + 1).font = { color: { argb: `FF${color.slice(1).toUpperCase()}` } };
+    });
     row.commit();
   }
 

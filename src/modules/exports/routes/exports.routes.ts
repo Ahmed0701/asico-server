@@ -15,7 +15,10 @@ import { listElectricalEngineersQuerySchema } from "../../electrical-engineers/i
 import { listOpenWorksQuerySchema } from "../../open-works/index.js";
 import { listSiteReportsQuerySchema } from "../../site-reports/index.js";
 import { listSmallWorksQuerySchema } from "../../small-works/index.js";
+import { listStoreItemsQuerySchema, listStoreMovementsQuerySchema } from "../../store/index.js";
 import { listVillasQuerySchema } from "../../villas/index.js";
+import { monthlyProgressQuerySchema } from "../../monthly-progress/index.js";
+import { denyEngineerScope } from "../../../core/middleware/denyEngineerScope.js";
 import { ExportsController } from "../controller/exports.controller.js";
 import { exportQuery } from "../validators/exports.validators.js";
 
@@ -34,6 +37,14 @@ exportsRouter.get(
   ...can(PERMISSIONS.VILLAS_EXPORT),
   validate(exportQuery(listVillasQuerySchema), "query"),
   controller.villas,
+);
+// The Monthly Payments page (villas:export). Like the page, never for a user linked to an electrical engineer.
+exportsRouter.get(
+  "/monthly-progress/export",
+  ...can(PERMISSIONS.VILLAS_EXPORT),
+  denyEngineerScope,
+  validate(exportQuery(monthlyProgressQuerySchema), "query"),
+  controller.monthlyPayments,
 );
 exportsRouter.get(
   "/open-works/export",
@@ -96,6 +107,20 @@ exportsRouter.get(
   validate(idParams, "params"),
   validate(exportQuery(contractorSummaryQuerySchema), "query"),
   controller.contractorSummary,
+);
+// There is no store:export permission: whoever may read the store may export it. Before the store router, so
+// "/store/items/export" is not read as an item id.
+exportsRouter.get(
+  "/store/items/export",
+  ...can(PERMISSIONS.STORE_READ),
+  validate(exportQuery(listStoreItemsQuerySchema), "query"),
+  controller.storeItems,
+);
+exportsRouter.get(
+  "/store/movements/export",
+  ...can(PERMISSIONS.STORE_READ),
+  validate(exportQuery(listStoreMovementsQuerySchema), "query"),
+  controller.storeMovements,
 );
 exportsRouter.get(
   "/audit-logs/export",

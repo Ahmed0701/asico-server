@@ -91,6 +91,8 @@ export type VillaListItemDto = {
   mewElecState: MewStateValue;
   // The day MEW is to inspect the villa, YYYY-MM-DD; null until it is picked (PATCH /villas/:id/mew-states).
   mewInspectionDate: string | null;
+  // The day MEW connected the villa's electricity, YYYY-MM-DD; null until it is set (PATCH /villas/:id/mew-states).
+  electricityConnectionDate: string | null;
   version: number;
   createdAt: string;
   updatedAt: string;

@@ -43,6 +43,10 @@ const CODES = [
   "OverheadEmployee",
   "OverheadExpense",
   "ProgressPayment",
+  "StoreItem",
+  "StoreFactory",
+  "StoreItemName",
+  "StoreMovement",
   "AuditLog",
 ] as const;
 
@@ -72,6 +76,10 @@ describe("entity labels", () => {
     ["OverheadEmployee", "Overhead employee", "موظف مصاريف عامة"],
     ["OverheadExpense", "Additional expense", "مصروف إضافي"],
     ["ProgressPayment", "Progress payment", "دفعة إنجاز"],
+    ["StoreItem", "Store item", "صنف في المخزن"],
+    ["StoreFactory", "Store factory", "مصنع مواد المخزن"],
+    ["StoreItemName", "Store item name", "اسم صنف في القائمة"],
+    ["StoreMovement", "Store movement", "حركة مخزن"],
     ["AuditLog", "Audit log", "سجل التدقيق"],
   ])("%s is %j in English and %j in Arabic", (code, english, arabic) => {
     expect(entityLabel(code, "en")).toBe(english);
@@ -133,6 +141,10 @@ describe("the name field of each entity", () => {
       OverheadEmployee: "name",
       OverheadExpense: "description",
       ProgressPayment: "villaNumber",
+      StoreItem: "name",
+      StoreFactory: "name",
+      StoreItemName: "name",
+      StoreMovement: "item",
       AuditLog: undefined,
     });
   });

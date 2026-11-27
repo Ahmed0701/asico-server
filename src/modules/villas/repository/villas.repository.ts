@@ -47,6 +47,7 @@ const scalars = {
   mewAcState: true,
   mewElecState: true,
   mewInspectionDate: true,
+  electricityConnectionDate: true,
   version: true,
   createdAt: true,
   updatedAt: true,
@@ -119,12 +120,14 @@ export type MewStatesPatch = {
   mewAcState?: MewStateValue | undefined;
   mewElecState?: MewStateValue | undefined;
   mewInspectionDate?: Date | null | undefined;
+  electricityConnectionDate?: Date | null | undefined;
 };
 // The same details as stored.
 export type MewStatesRow = {
   mewAcState: MewStateValue;
   mewElecState: MewStateValue;
   mewInspectionDate: Date | null;
+  electricityConnectionDate: Date | null;
 };
 
 export type NewVilla = {
@@ -526,7 +529,12 @@ export class VillasRepository {
   findMewStates(id: string, db: Db): Promise<MewStatesRow | null> {
     return db.villa.findUnique({
       where: { id },
-      select: { mewAcState: true, mewElecState: true, mewInspectionDate: true },
+      select: {
+        mewAcState: true,
+        mewElecState: true,
+        mewInspectionDate: true,
+        electricityConnectionDate: true,
+      },
     });
   }
 
@@ -538,6 +546,9 @@ export class VillasRepository {
         ...(states.mewAcState !== undefined && { mewAcState: states.mewAcState }),
         ...(states.mewElecState !== undefined && { mewElecState: states.mewElecState }),
         ...(states.mewInspectionDate !== undefined && { mewInspectionDate: states.mewInspectionDate }),
+        ...(states.electricityConnectionDate !== undefined && {
+          electricityConnectionDate: states.electricityConnectionDate,
+        }),
         version: { increment: 1 },
         updatedAt: new Date(),
       },

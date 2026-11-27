@@ -31,6 +31,7 @@ export const VERSIONED_TABLES = [
   "MaterialItem",
   "OverheadEmployee",
   "OverheadExpense",
+  "StoreItem",
 ] as const;
 export type VersionedTable = (typeof VERSIONED_TABLES)[number];
 

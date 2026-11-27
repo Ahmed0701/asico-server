@@ -87,14 +87,17 @@ export function wrapLines(
   if (normalized === "") {
     return [""];
   }
-  if (measure(normalized) <= maxWidth) {
+  // A column planned to be exactly as wide as a word gets that width back with a rounding error (the padding is
+  // added, then taken off): a thousandth of a point more is allowed, so such a word is never broken.
+  const fits = (width: number): boolean => width <= maxWidth + 0.001;
+  if (fits(measure(normalized))) {
     return [normalized];
   }
 
   const lines: string[] = [];
   let line = "";
   for (const piece of pieces(normalized)) {
-    if (measure((line + piece).trimEnd()) <= maxWidth) {
+    if (fits(measure((line + piece).trimEnd()))) {
       line += piece;
       continue;
     }
@@ -102,7 +105,7 @@ export function wrapLines(
       lines.push(line.trimEnd());
     }
     let rest = piece;
-    while (measure(rest.trimEnd()) > maxWidth) {
+    while (!fits(measure(rest.trimEnd()))) {
       const cut = longestFit(rest, maxWidth, measure);
       lines.push(Array.from(rest).slice(0, cut).join("").trimEnd());
       rest = Array.from(rest).slice(cut).join("");

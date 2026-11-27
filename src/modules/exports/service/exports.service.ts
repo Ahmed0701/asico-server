@@ -1,3 +1,11 @@
+import { env } from "../../../core/config/env.js";
+import { localDayOf } from "../../../shared/utils/deadline.js";
+import { MewInspectionReportsService, type MewReportDto } from "../../mew-inspection-reports/index.js";
+import {
+  MonthlyProgressService,
+  type MonthlyProgressItemDto,
+  type MonthlyProgressQuery,
+} from "../../monthly-progress/index.js";
 import type { Writable } from "node:stream";
 import { audit, withMeta } from "../../../core/audit/audit.js";
 import { prisma } from "../../../core/database/prisma.js";
@@ -19,6 +27,8 @@ import {
   REPORT,
   SITE_REPORT_TYPE_LABELS,
   SMALL_WORK_STATUS_LABELS,
+  STORE_CATEGORY_LABELS,
+  STORE_MOVEMENT_KIND_LABELS,
   SUMMARY_LABELS,
   WEATHER_LABELS,
   WORK_STATUS_LABELS,
@@ -35,8 +45,16 @@ import {
   type ExportWriter,
 } from "../../../shared/export/types.js";
 import { writeXlsx } from "../../../shared/export/xlsx.js";
+import { itemNameColor } from "../../../shared/export/item-color.js";
 import { MAX_LIMIT } from "../../../shared/query/pagination.js";
 import { AreasService, type AreaDto, type ListAreasQuery } from "../../areas/index.js";
+import {
+  StoreService,
+  type ListStoreItemsQuery,
+  type ListStoreMovementsQuery,
+  type StoreItemDto,
+  type StoreMovementDto,
+} from "../../store/index.js";
 import {
   actionLabel,
   AuditService,
@@ -107,12 +125,15 @@ import {
 } from "../../villas/index.js";
 import type { ParsedExport } from "../validators/exports.validators.js";
 import { appliedFilters, describeFilters } from "./filters.js";
+import { chooseColumns, describeColumns, type ColumnChoice } from "../../../shared/export/columns.js";
 
 // A file ready to be written: the headers' values, and the function that streams it.
 export type ExportResult = {
   filename: string;
   contentType: string;
   write: (out: Writable) => Promise<{ rows: number }>;
+  // Set for describe=columns: the titles of the file's columns; nothing is written.
+  columns?: string[];
 };
 
 type Page<Item, Extra = undefined> = { items: Item[]; total: number; extra: Extra };
@@ -171,6 +192,160 @@ const VILLAS_PDF_COLUMNS = Object.values(VILLA_COLUMNS);
 const VILLAS_SHEET_COLUMNS = sheetColumns(VILLA_IMPORT_COLUMNS, VILLA_IGNORED_COLUMNS).map((column) =>
   column.key === H.budget ? { ...column, currencyKey: H.currency } : column,
 );
+
+// The villas that passed the MEW inspection: the columns of the MEW Inspection Passed page, the same in the workbook and
+// the PDF (this file is not imported back).
+const MEW_STATE_TEXT: Record<VillaListItemDto["mewAcState"], string> = {
+  NOT_SUBMITTED: "Not submitted",
+  RUNNING: "Running",
+  APPROVED: "Approved",
+};
+const MEW_PASSED_COLUMNS = [
+  column("villaNumber", COLUMN_TITLES.villaNumber, "text"),
+  column("ownerName", COLUMN_TITLES.ownerName, "text"),
+  column("location", COLUMN_TITLES.location, "text"),
+  column("mewAcState", COLUMN_TITLES.mewAcState, "text"),
+  column("mewElecState", COLUMN_TITLES.mewElecState, "text"),
+  column("mewInspectionDate", COLUMN_TITLES.mewInspectionDate, "date"),
+  column("mewPassedAt", COLUMN_TITLES.mewPassedAt, "datetime"),
+  column("mewPassedBy", COLUMN_TITLES.mewPassedBy, "text"),
+  column("electricityConnectionDate", COLUMN_TITLES.electricityConnectionDate, "date"),
+];
+
+// The MEW follow-up list: where each villa's MEW file stands. The stage is the page's: waiting for an approval, both
+// approved and ready for inspection, or already on the inspection list.
+const MEW_FOLLOW_UP_COLUMNS = [
+  column("villaNumber", COLUMN_TITLES.villaNumber, "text"),
+  column("ownerName", COLUMN_TITLES.ownerName, "text"),
+  column("location", COLUMN_TITLES.location, "text"),
+  column("contractor", COLUMN_TITLES.contractor, "text"),
+  column("progress", COLUMN_TITLES.progress, "text"),
+  column("mewAcState", COLUMN_TITLES.mewAcState, "text"),
+  column("mewElecState", COLUMN_TITLES.mewElecState, "text"),
+  column("mewInspectionDate", COLUMN_TITLES.mewInspectionDate, "date"),
+  column("mewStage", COLUMN_TITLES.mewStage, "text"),
+  column("mewFollowUpSince", COLUMN_TITLES.mewFollowUpSince, "datetime"),
+  column("mewFollowUpBy", COLUMN_TITLES.mewFollowUpBy, "text"),
+];
+
+function mewStageText(item: VillaListItemDto): string {
+  if (item.mewInspection) return "On MEW inspection";
+  return item.mewAcState === "APPROVED" && item.mewElecState === "APPROVED"
+    ? "Ready for inspection"
+    : "Waiting for approval";
+}
+
+function mewFollowUpRow(item: VillaListItemDto): ExportRow {
+  const mark = item.mewFollowUp;
+  return {
+    villaNumber: item.villaNumber,
+    ownerName: item.ownerName ?? "",
+    location: item.location,
+    contractor: item.contractor?.name ?? "",
+    progress: formatPercent(item.progress),
+    mewAcState: MEW_STATE_TEXT[item.mewAcState],
+    mewElecState: MEW_STATE_TEXT[item.mewElecState],
+    mewInspectionDate: asDate(item.mewInspectionDate),
+    mewStage: mewStageText(item),
+    mewFollowUpSince: mark ? new Date(mark.at) : null,
+    mewFollowUpBy: mark?.by?.name ?? "",
+  };
+}
+
+// The MEW inspection list: each villa's approvals, the inspection day and how far it is, its report, and when it was put on
+// the list (and by whom).
+const MEW_INSPECTION_COLUMNS = [
+  column("villaNumber", COLUMN_TITLES.villaNumber, "text"),
+  column("ownerName", COLUMN_TITLES.ownerName, "text"),
+  column("location", COLUMN_TITLES.location, "text"),
+  column("contractor", COLUMN_TITLES.contractor, "text"),
+  column("mewAcState", COLUMN_TITLES.mewAcState, "text"),
+  column("mewElecState", COLUMN_TITLES.mewElecState, "text"),
+  column("mewInspectionDate", COLUMN_TITLES.mewInspectionDate, "date"),
+  column("mewInspectionDue", COLUMN_TITLES.mewInspectionDue, "text"),
+  column("mewReport", COLUMN_TITLES.mewReport, "text"),
+  column("mewReportUploadedAt", COLUMN_TITLES.mewReportUploadedAt, "datetime"),
+  column("mewInspectionSince", COLUMN_TITLES.mewFollowUpSince, "datetime"),
+  column("mewInspectionBy", COLUMN_TITLES.mewFollowUpBy, "text"),
+];
+
+type VillaWithReport = VillaListItemDto & { report: MewReportDto | null };
+
+// How far the inspection day is from today (a day of APP_TIMEZONE), as the page says it.
+function inspectionDue(day: string | null, today: string): string {
+  if (day === null) return "Not scheduled";
+  const days = Math.round((Date.parse(day) - Date.parse(today)) / 86_400_000);
+  if (days === 0) return "Today";
+  if (days > 0) return days === 1 ? "In 1 day" : `In ${days} days`;
+  return days === -1 ? "1 day late" : `${-days} days late`;
+}
+
+function mewInspectionRow(item: VillaWithReport, today: string): ExportRow {
+  const mark = item.mewInspection;
+  return {
+    villaNumber: item.villaNumber,
+    ownerName: item.ownerName ?? "",
+    location: item.location,
+    contractor: item.contractor?.name ?? "",
+    mewAcState: MEW_STATE_TEXT[item.mewAcState],
+    mewElecState: MEW_STATE_TEXT[item.mewElecState],
+    mewInspectionDate: asDate(item.mewInspectionDate),
+    mewInspectionDue: inspectionDue(item.mewInspectionDate, today),
+    mewReport: item.report?.name ?? "",
+    mewReportUploadedAt: item.report ? new Date(item.report.uploadedAt) : null,
+    mewInspectionSince: mark ? new Date(mark.at) : null,
+    mewInspectionBy: mark?.by?.name ?? "",
+  };
+}
+
+function mewPassedRow(item: VillaListItemDto): ExportRow {
+  const passed = item.mewInspectionPassed;
+  return {
+    villaNumber: item.villaNumber,
+    ownerName: item.ownerName ?? "",
+    location: item.location,
+    mewAcState: MEW_STATE_TEXT[item.mewAcState],
+    mewElecState: MEW_STATE_TEXT[item.mewElecState],
+    mewInspectionDate: asDate(item.mewInspectionDate),
+    mewPassedAt: passed ? new Date(passed.at) : null,
+    mewPassedBy: passed?.by?.name ?? "",
+    electricityConnectionDate: asDate(item.electricityConnectionDate),
+  };
+}
+
+// The Monthly Payments page: each villa's progress now, its last payment, and what its contractor is owed now. Amounts are
+// KWD, written as numbers with three decimals in a workbook.
+const MONTHLY_PAYMENT_COLUMNS: ExportColumn[] = [
+  column("villaNumber", COLUMN_TITLES.villaNumber, "text"),
+  column("location", COLUMN_TITLES.location, "text"),
+  column("contractor", COLUMN_TITLES.contractor, "text"),
+  column("progressNow", COLUMN_TITLES.progressNow, "text"),
+  column("lastUpdate", COLUMN_TITLES.lastUpdate, "datetime"),
+  column("paidProgress", COLUMN_TITLES.paidProgress, "text"),
+  column("lastPaymentDate", COLUMN_TITLES.lastPaymentDate, "datetime"),
+  { ...column("lastPaymentAmount", COLUMN_TITLES.lastPaymentAmount, "amount"), currencyKey: "currency" },
+  column("unpaidProgress", COLUMN_TITLES.unpaidProgress, "text"),
+  { ...column("workOrderValue", COLUMN_TITLES.workOrderValue, "amount"), currencyKey: "currency" },
+  { ...column("owedNow", COLUMN_TITLES.owedNow, "amount"), currencyKey: "currency" },
+];
+
+function monthlyPaymentRow(item: MonthlyProgressItemDto): ExportRow {
+  return {
+    villaNumber: item.villa.villaNumber,
+    location: item.villa.location,
+    contractor: item.contractor?.name ?? "",
+    progressNow: formatPercent(item.currentProgress),
+    lastUpdate: item.lastUpdatedAt === null ? null : new Date(item.lastUpdatedAt),
+    paidProgress: formatPercent(item.paidProgress),
+    lastPaymentDate: item.lastPayment ? new Date(item.lastPayment.paidAt) : null,
+    lastPaymentAmount: item.lastPayment ? moneyCell(item.lastPayment.amountMinor, "KWD") : null,
+    unpaidProgress: formatPercent(item.unpaidProgress),
+    workOrderValue: moneyCell(item.workOrderMinor, "KWD"),
+    owedNow: moneyCell(item.dueMinor, "KWD"),
+    // Not a column: the currency the amounts are shown in.
+    currency: "KWD",
+  };
+}
 
 function villaPdfRow(item: VillaListItemDto): ExportRow {
   return {
@@ -262,6 +437,86 @@ function areaRow(item: AreaDto): ExportRow {
   };
 }
 
+// One row per item and store: the stock of every item in every store (or in the store the list was filtered to).
+const STORE_ITEM_COLUMNS = [
+  column("store", COLUMN_TITLES.store, "text"),
+  { ...column("item", COLUMN_TITLES.item, "text"), textColor: itemNameColor },
+  column("category", COLUMN_TITLES.category, "text"),
+  column("factory", COLUMN_TITLES.factory, "text"),
+  column("unit", COLUMN_TITLES.unit, "text"),
+  column("stock", COLUMN_TITLES.stock, "decimal"),
+  column("minimumStock", COLUMN_TITLES.minimumStock, "decimal"),
+  column("stockStatus", COLUMN_TITLES.stockStatus, "text"),
+  column("active", COLUMN_TITLES.active, "boolean"),
+  column("lastMovement", COLUMN_TITLES.lastMovement, "datetime"),
+  column("notes", COLUMN_TITLES.notes, "text"),
+  column("createdAt", COLUMN_TITLES.createdAt, "datetime"),
+];
+
+type StoreStockLine = { item: StoreItemDto; stock: StoreItemDto["stocks"][number] };
+
+// Where an item stands in a store, as the page shows it: inactive, out of stock, low (at or below its minimum), or nothing.
+const storeStockStatus = ({ item, stock }: StoreStockLine): string | null =>
+  !item.active ? "Inactive" : stock.quantity === 0 ? "Out of stock" : stock.low ? "Low" : null;
+
+function storeItemRow(line: StoreStockLine): ExportRow {
+  const { item, stock } = line;
+  return {
+    store: stock.warehouse.name,
+    item: item.name,
+    category: STORE_CATEGORY_LABELS[item.category],
+    factory: item.factory?.name ?? null,
+    unit: item.unit,
+    stock: stock.quantity,
+    minimumStock: item.minQuantity,
+    stockStatus: storeStockStatus(line),
+    active: item.active,
+    lastMovement: asDate(item.lastMovementAt),
+    notes: orNull(item.notes),
+    createdAt: new Date(item.createdAt),
+  };
+}
+
+const STORE_MOVEMENT_COLUMNS = [
+  column("movementDate", COLUMN_TITLES.movementDate, "date"),
+  column("store", COLUMN_TITLES.store, "text"),
+  { ...column("item", COLUMN_TITLES.item, "text"), textColor: itemNameColor },
+  column("category", COLUMN_TITLES.category, "text"),
+  column("movement", COLUMN_TITLES.movement, "text"),
+  column("change", COLUMN_TITLES.change, "decimal"),
+  column("unit", COLUMN_TITLES.unit, "text"),
+  column("stockAfter", COLUMN_TITLES.stockAfter, "decimal"),
+  column("villaNumber", COLUMN_TITLES.villaNumber, "text"),
+  column("party", COLUMN_TITLES.party, "text"),
+  column("reference", COLUMN_TITLES.reference, "text"),
+  column("notes", COLUMN_TITLES.notes, "text"),
+  column("createdBy", COLUMN_TITLES.createdBy, "text"),
+  column("createdAt", COLUMN_TITLES.createdAt, "datetime"),
+];
+
+// A transfer names the other store where a receipt names its supplier: "To Khitan" out of Mutlaa, "From Mutlaa" into Khitan.
+const storeMovementParty = (item: StoreMovementDto): string | null =>
+  item.transfer ? `${item.change < 0 ? "To" : "From"} ${item.transfer.warehouse.name}` : orNull(item.party);
+
+function storeMovementRow(item: StoreMovementDto): ExportRow {
+  return {
+    movementDate: asDate(item.movedOn),
+    store: item.warehouse.name,
+    item: item.item.name,
+    category: STORE_CATEGORY_LABELS[item.item.category],
+    movement: STORE_MOVEMENT_KIND_LABELS[item.kind],
+    change: item.change,
+    unit: item.item.unit,
+    stockAfter: item.balanceAfter,
+    villaNumber: item.villa?.villaNumber ?? null,
+    party: storeMovementParty(item),
+    reference: orNull(item.reference),
+    notes: orNull(item.note),
+    createdBy: item.createdBy?.name ?? null,
+    createdAt: new Date(item.createdAt),
+  };
+}
+
 const AUDIT_COLUMNS = [
   column("time", COLUMN_TITLES.time, "datetime"),
   column("actorName", COLUMN_TITLES.actorName, "text"),
@@ -301,6 +556,10 @@ const OPEN_WORK_PDF_COLUMNS = [
   column("startDate", COLUMN_TITLES.startDate, "date"),
   column("endDate", COLUMN_TITLES.endDate, "date"),
   column("overdue", COLUMN_TITLES.overdue, "text"),
+  column("overdueDays", COLUMN_TITLES.overdueDays, "integer"),
+  column("createdBy", COLUMN_TITLES.createdBy, "text"),
+  column("createdAt", COLUMN_TITLES.createdAt, "datetime"),
+  column("updatedAt", COLUMN_TITLES.updatedAt, "datetime"),
 ];
 
 const OPEN_WORK_SHEET_COLUMNS = sheetColumns(OPEN_WORK_IMPORT_COLUMNS, OPEN_WORK_IGNORED_COLUMNS);
@@ -317,6 +576,10 @@ function openWorkSheetRow(item: OpenWorkDto): ExportRow {
     [H.endDate]: asDate(item.endDate),
     [H.location]: item.villa.location,
     [H.overdue]: formatBoolean(item.overdue),
+    [H.overdueDays]: item.overdue ? item.overdueDays : null,
+    [H.createdBy]: item.createdBy?.name ?? null,
+    [H.createdAt]: new Date(item.createdAt),
+    [H.updatedAt]: new Date(item.updatedAt),
   };
 }
 
@@ -333,6 +596,10 @@ function openWorkPdfRow(item: OpenWorkDto): ExportRow {
     startDate: asDate(item.startDate),
     endDate: asDate(item.endDate),
     overdue: formatBoolean(item.overdue),
+    overdueDays: item.overdue ? item.overdueDays : null,
+    createdBy: item.createdBy?.name ?? "",
+    createdAt: new Date(item.createdAt),
+    updatedAt: new Date(item.updatedAt),
   };
 }
 
@@ -381,7 +648,16 @@ const SMALL_WORK_PDF_COLUMNS = [
   column("description", COLUMN_TITLES.description, "text"),
   column("contractor", COLUMN_TITLES.contractor, "text"),
   column("status", COLUMN_TITLES.status, "text"),
+  column("deadline", COLUMN_TITLES.deadline, "datetime"),
+  column("dueStatus", COLUMN_TITLES.dueStatus, "text"),
+  column("createdBy", COLUMN_TITLES.createdBy, "text"),
+  column("createdAt", COLUMN_TITLES.createdAt, "datetime"),
+  column("updatedAt", COLUMN_TITLES.updatedAt, "datetime"),
 ];
+
+// Where a work stands against its deadline, as the list shows it: overdue, due soon, or nothing (on time, or done).
+const smallWorkDue = (item: SmallWorkDto): string =>
+  item.overdue ? "Overdue" : item.dueSoon ? "Due soon" : "";
 
 const SMALL_WORK_SHEET_COLUMNS = sheetColumns(SMALL_WORK_IMPORT_COLUMNS, SMALL_WORK_IGNORED_COLUMNS);
 
@@ -396,6 +672,11 @@ function smallWorkSheetRow(item: SmallWorkDto, references: VillaReferences): Exp
     [H.contractor]: references.party("contractor", item.contractor),
     [H.status]: SMALL_WORK_STATUS_LABELS[item.status],
     [H.location]: item.villa.location,
+    [H.deadline]: new Date(item.deadlineAt),
+    [H.dueStatus]: smallWorkDue(item) || null,
+    [H.createdBy]: item.createdBy?.name ?? null,
+    [H.createdAt]: new Date(item.createdAt),
+    [H.updatedAt]: new Date(item.updatedAt),
   };
 }
 
@@ -408,6 +689,11 @@ function smallWorkPdfRow(item: SmallWorkDto): ExportRow {
     description: item.description,
     contractor: item.contractor.name,
     status: SMALL_WORK_STATUS_LABELS[item.status],
+    deadline: new Date(item.deadlineAt),
+    dueStatus: smallWorkDue(item),
+    createdBy: item.createdBy?.name ?? "",
+    createdAt: new Date(item.createdAt),
+    updatedAt: new Date(item.updatedAt),
   };
 }
 
@@ -526,6 +812,8 @@ type Writers = Record<ExportFormat, ExportWriter>;
 
 export type ExportDependencies = {
   villas?: VillasService;
+  monthlyProgress?: Pick<MonthlyProgressService, "list">;
+  mewReports?: Pick<MewInspectionReportsService, "ofVillas">;
   contractors?: ContractorsService;
   civilEngineers?: CivilEngineersService;
   electricalEngineers?: ElectricalEngineersService;
@@ -536,6 +824,7 @@ export type ExportDependencies = {
   smallWorks?: SmallWorksService;
   siteReports?: SiteReportsService;
   dailyLabour?: DailyLabourService;
+  store?: Pick<StoreService, "listItems" | "listMovements" | "warehouses">;
   writers?: Writers;
   now?: () => Date;
 };
@@ -545,6 +834,8 @@ export type ExportDependencies = {
 // the cap the request is refused before anything is generated.
 export class ExportsService {
   private readonly villas: VillasService;
+  private readonly monthlyProgress: Pick<MonthlyProgressService, "list">;
+  private readonly mewReports: Pick<MewInspectionReportsService, "ofVillas">;
   private readonly contractors: ContractorsService;
   private readonly civilEngineers: CivilEngineersService;
   private readonly electricalEngineers: ElectricalEngineersService;
@@ -555,11 +846,14 @@ export class ExportsService {
   private readonly smallWorks: SmallWorksService;
   private readonly siteReports: SiteReportsService;
   private readonly dailyLabour: DailyLabourService;
+  private readonly store: Pick<StoreService, "listItems" | "listMovements" | "warehouses">;
   private readonly writers: Writers;
   private readonly now: () => Date;
 
   constructor(dependencies: ExportDependencies = {}) {
     this.villas = dependencies.villas ?? new VillasService();
+    this.monthlyProgress = dependencies.monthlyProgress ?? new MonthlyProgressService();
+    this.mewReports = dependencies.mewReports ?? new MewInspectionReportsService();
     this.contractors = dependencies.contractors ?? new ContractorsService();
     this.civilEngineers = dependencies.civilEngineers ?? new CivilEngineersService();
     this.electricalEngineers = dependencies.electricalEngineers ?? new ElectricalEngineersService();
@@ -570,11 +864,86 @@ export class ExportsService {
     this.smallWorks = dependencies.smallWorks ?? new SmallWorksService();
     this.siteReports = dependencies.siteReports ?? new SiteReportsService();
     this.dailyLabour = dependencies.dailyLabour ?? new DailyLabourService();
+    this.store = dependencies.store ?? new StoreService();
     this.writers = dependencies.writers ?? { xlsx: writeXlsx, pdf: writePdf };
     this.now = dependencies.now ?? (() => new Date());
   }
 
-  async villasExport({ format, query }: ParsedExport<ListVillasQuery>, actor: Actor, ctx: RequestContext) {
+  async villasExport(
+    { format, query, columns, describe }: ParsedExport<ListVillasQuery>,
+    actor: Actor,
+    ctx: RequestContext,
+  ) {
+    // Filtered to the villas that passed the MEW inspection, it is the MEW Inspection Passed list's own file.
+    // Filtered to the MEW inspection list (and not to the passed villas), it is that page's own file, with each villa's report.
+    if (query.mewInspection === true && query.mewInspectionPassed !== true) {
+      const today = localDayOf(this.now(), env.APP_TIMEZONE);
+      return this.run<VillaWithReport>(
+        {
+          names: EXPORT_NAMES.mewInspection,
+          action: "export.villas",
+          entity: "Villa",
+          columns: MEW_INSPECTION_COLUMNS,
+          filters: describeFilters(query),
+          applied: appliedFilters(query),
+          fetch: async (page) => {
+            const { items, meta } = await this.villas.list({ ...query, page });
+            const reports = await this.mewReports.ofVillas(items.map((item) => item.id));
+            const byVilla = new Map(reports.map((report) => [report.villaId, report]));
+            return {
+              items: items.map((item) => ({ ...item, report: byVilla.get(item.id) ?? null })),
+              total: meta.total,
+              extra: undefined,
+            };
+          },
+          toRow: (item) => mewInspectionRow(item, today),
+        },
+        { format, columns, describe },
+        actor,
+        ctx,
+      );
+    }
+    // Filtered to the MEW follow-up list (and not to the passed villas), it is that page's own file.
+    if (query.mewFollowUp === true && query.mewInspectionPassed !== true) {
+      return this.run(
+        {
+          names: EXPORT_NAMES.mewFollowUp,
+          action: "export.villas",
+          entity: "Villa",
+          columns: MEW_FOLLOW_UP_COLUMNS,
+          filters: describeFilters(query),
+          applied: appliedFilters(query),
+          fetch: async (page) => {
+            const { items, meta } = await this.villas.list({ ...query, page });
+            return { items, total: meta.total, extra: undefined };
+          },
+          toRow: mewFollowUpRow,
+        },
+        { format, columns, describe },
+        actor,
+        ctx,
+      );
+    }
+    if (query.mewInspectionPassed === true) {
+      return this.run(
+        {
+          names: EXPORT_NAMES.mewInspectionPassed,
+          action: "export.villas",
+          entity: "Villa",
+          columns: MEW_PASSED_COLUMNS,
+          filters: describeFilters(query),
+          applied: appliedFilters(query),
+          fetch: async (page) => {
+            const { items, meta } = await this.villas.list({ ...query, page });
+            return { items, total: meta.total, extra: undefined };
+          },
+          toRow: mewPassedRow,
+        },
+        { format, columns, describe },
+        actor,
+        ctx,
+      );
+    }
     const references = format === "xlsx" ? await this.villas.referenceBook() : undefined;
     return this.run(
       {
@@ -591,13 +960,50 @@ export class ExportsService {
         },
         toRow: (item) => (references === undefined ? villaPdfRow(item) : villaSheetRow(item, references)),
       },
-      format,
+      { format, columns, describe },
       actor,
       ctx,
     );
   }
 
-  openWorksExport({ format, query }: ParsedExport<ListOpenWorksQuery>, actor: Actor, ctx: RequestContext) {
+  // The Monthly Payments page as a file: the same filters and sort, every villa they match, with the totals above.
+  monthlyPaymentsExport(
+    { format, query, columns, describe }: ParsedExport<MonthlyProgressQuery>,
+    actor: Actor,
+    ctx: RequestContext,
+  ) {
+    type Summary = Awaited<ReturnType<MonthlyProgressService["list"]>>["summary"];
+    return this.run<MonthlyProgressItemDto, Summary>(
+      {
+        names: EXPORT_NAMES.monthlyPayments,
+        action: "export.monthly-payments",
+        entity: "ProgressPayment",
+        columns: MONTHLY_PAYMENT_COLUMNS,
+        filters: describeFilters(query),
+        applied: appliedFilters(query),
+        fetch: async (page) => {
+          const { items, meta, summary } = await this.monthlyProgress.list({ ...query, page });
+          return { items, total: meta.total, extra: summary };
+        },
+        toRow: monthlyPaymentRow,
+        summary: ({ extra }) => [
+          ["Villas", String(extra.villaCount)],
+          ["Villas owed money", String(extra.owedCount)],
+          ["Owed now, all villas", formatMoney(extra.totalDueMinor, "KWD")],
+          ["Owed but no Work Order Value", String(extra.missingWorkOrderCount)],
+        ],
+      },
+      { format, columns, describe },
+      actor,
+      ctx,
+    );
+  }
+
+  openWorksExport(
+    { format, query, columns, describe }: ParsedExport<ListOpenWorksQuery>,
+    actor: Actor,
+    ctx: RequestContext,
+  ) {
     return this.run(
       {
         names: EXPORT_NAMES.openWorks,
@@ -613,14 +1019,14 @@ export class ExportsService {
         },
         toRow: openWorkSheetRow,
       },
-      format,
+      { format, columns, describe },
       actor,
       ctx,
     );
   }
 
   async dailyReportsExport(
-    { format, query }: ParsedExport<ListDailyReportsQuery>,
+    { format, query, columns, describe }: ParsedExport<ListDailyReportsQuery>,
     actor: Actor,
     ctx: RequestContext,
   ) {
@@ -641,14 +1047,14 @@ export class ExportsService {
         toRow: (item) =>
           references === undefined ? dailyReportPdfRow(item) : dailyReportSheetRow(item, references),
       },
-      format,
+      { format, columns, describe },
       actor,
       ctx,
     );
   }
 
   async smallWorksExport(
-    { format, query }: ParsedExport<ListSmallWorksQuery>,
+    { format, query, columns, describe }: ParsedExport<ListSmallWorksQuery>,
     actor: Actor,
     ctx: RequestContext,
   ) {
@@ -669,14 +1075,14 @@ export class ExportsService {
         toRow: (item) =>
           references === undefined ? smallWorkPdfRow(item) : smallWorkSheetRow(item, references),
       },
-      format,
+      { format, columns, describe },
       actor,
       ctx,
     );
   }
 
   siteReportsExport(
-    { format, query }: ParsedExport<ListSiteReportsQuery>,
+    { format, query, columns, describe }: ParsedExport<ListSiteReportsQuery>,
     actor: Actor,
     ctx: RequestContext,
   ) {
@@ -695,14 +1101,14 @@ export class ExportsService {
         },
         toRow: siteReportSheetRow,
       },
-      format,
+      { format, columns, describe },
       actor,
       ctx,
     );
   }
 
   dailyLabourExport(
-    { format, query }: ParsedExport<ListDailyLabourQuery>,
+    { format, query, columns, describe }: ParsedExport<ListDailyLabourQuery>,
     actor: Actor,
     ctx: RequestContext,
   ) {
@@ -721,14 +1127,14 @@ export class ExportsService {
         },
         toRow: dailyLabourSheetRow,
       },
-      format,
+      { format, columns, describe },
       actor,
       ctx,
     );
   }
 
   contractorsExport(
-    { format, query }: ParsedExport<ListContractorsQuery>,
+    { format, query, columns, describe }: ParsedExport<ListContractorsQuery>,
     actor: Actor,
     ctx: RequestContext,
   ) {
@@ -747,14 +1153,14 @@ export class ExportsService {
         },
         toRow: contractorSheetRow,
       },
-      format,
+      { format, columns, describe },
       actor,
       ctx,
     );
   }
 
   civilEngineersExport(
-    { format, query }: ParsedExport<ListCivilEngineersQuery>,
+    { format, query, columns, describe }: ParsedExport<ListCivilEngineersQuery>,
     actor: Actor,
     ctx: RequestContext,
   ) {
@@ -772,14 +1178,14 @@ export class ExportsService {
         },
         toRow: personRow,
       },
-      format,
+      { format, columns, describe },
       actor,
       ctx,
     );
   }
 
   electricalEngineersExport(
-    { format, query }: ParsedExport<ListElectricalEngineersQuery>,
+    { format, query, columns, describe }: ParsedExport<ListElectricalEngineersQuery>,
     actor: Actor,
     ctx: RequestContext,
   ) {
@@ -797,13 +1203,17 @@ export class ExportsService {
         },
         toRow: personRow,
       },
-      format,
+      { format, columns, describe },
       actor,
       ctx,
     );
   }
 
-  areasExport({ format, query }: ParsedExport<ListAreasQuery>, actor: Actor, ctx: RequestContext) {
+  areasExport(
+    { format, query, columns, describe }: ParsedExport<ListAreasQuery>,
+    actor: Actor,
+    ctx: RequestContext,
+  ) {
     return this.run(
       {
         names: EXPORT_NAMES.areas,
@@ -818,7 +1228,67 @@ export class ExportsService {
         },
         toRow: areaRow,
       },
-      format,
+      { format, columns, describe },
+      actor,
+      ctx,
+    );
+  }
+
+  storeItemsExport(
+    { format, query, columns, describe }: ParsedExport<ListStoreItemsQuery>,
+    actor: Actor,
+    ctx: RequestContext,
+  ) {
+    return this.run(
+      {
+        names: EXPORT_NAMES.storeItems,
+        action: "export.store-items",
+        entity: "StoreItem",
+        columns: STORE_ITEM_COLUMNS,
+        filters: describeFilters(query),
+        applied: appliedFilters(query),
+        // A page of items is a row per item and store; the count is of those rows.
+        fetch: async (page) => {
+          const [{ items, meta }, warehouses] = await Promise.all([
+            this.store.listItems({ ...query, page }),
+            this.store.warehouses(),
+          ]);
+          const stores = query.warehouseId === undefined ? warehouses.length : 1;
+          const lines = items.flatMap((item) =>
+            item.stocks
+              .filter((stock) => query.warehouseId === undefined || stock.warehouse.id === query.warehouseId)
+              .map((stock) => ({ item, stock })),
+          );
+          return { items: lines, total: meta.total * stores, extra: undefined };
+        },
+        toRow: storeItemRow,
+      },
+      { format, columns, describe },
+      actor,
+      ctx,
+    );
+  }
+
+  storeMovementsExport(
+    { format, query, columns, describe }: ParsedExport<ListStoreMovementsQuery>,
+    actor: Actor,
+    ctx: RequestContext,
+  ) {
+    return this.run(
+      {
+        names: EXPORT_NAMES.storeMovements,
+        action: "export.store-movements",
+        entity: "StoreMovement",
+        columns: STORE_MOVEMENT_COLUMNS,
+        filters: describeFilters(query),
+        applied: appliedFilters(query),
+        fetch: async (page) => {
+          const { items, meta } = await this.store.listMovements({ ...query, page });
+          return { items, total: meta.total, extra: undefined };
+        },
+        toRow: storeMovementRow,
+      },
+      { format, columns, describe },
       actor,
       ctx,
     );
@@ -827,7 +1297,7 @@ export class ExportsService {
   // The villa count comes from the summary itself and is also the row count.
   contractorSummaryExport(
     contractorId: string,
-    { format, query }: ParsedExport<ContractorSummaryQuery>,
+    { format, query, columns, describe }: ParsedExport<ContractorSummaryQuery>,
     actor: Actor,
     ctx: RequestContext,
   ) {
@@ -855,13 +1325,17 @@ export class ExportsService {
           ];
         },
       },
-      format,
+      { format, columns, describe },
       actor,
       ctx,
     );
   }
 
-  auditLogsExport({ format, query }: ParsedExport<ListAuditLogsQuery>, actor: Actor, ctx: RequestContext) {
+  auditLogsExport(
+    { format, query, columns, describe }: ParsedExport<ListAuditLogsQuery>,
+    actor: Actor,
+    ctx: RequestContext,
+  ) {
     return this.run(
       {
         names: EXPORT_NAMES.auditLogs,
@@ -876,7 +1350,7 @@ export class ExportsService {
         },
         toRow: auditRow,
       },
-      format,
+      { format, columns, describe },
       actor,
       ctx,
     );
@@ -884,10 +1358,14 @@ export class ExportsService {
 
   private async run<Item, Extra = undefined>(
     definition: Definition<Item, Extra>,
-    format: ExportFormat,
+    { format, columns: chosen, describe }: { format: ExportFormat } & ColumnChoice,
     actor: Actor,
     ctx: RequestContext,
   ): Promise<ExportResult> {
+    const view = format === "pdf" && definition.pdf !== undefined ? definition.pdf : definition;
+    // Only the titles: nothing is read, nothing is audited.
+    if (describe) return describeColumns<ExportResult>(view.columns);
+    const columns = chooseColumns(view.columns, chosen, ctx.locale);
     const first = await definition.fetch(1);
     if (first.total > EXPORT_MAX_ROWS) {
       throw tooLarge(ctx);
@@ -903,19 +1381,23 @@ export class ExportsService {
           action: definition.action,
           entity: definition.entity,
           ...(definition.entityId !== undefined && { entityId: definition.entityId }),
-          after: { format, filters: definition.applied, rowCount: first.total },
+          after: {
+            format,
+            filters: definition.applied,
+            rowCount: first.total,
+            ...(chosen !== undefined && { columns: columns.map((column) => column.title) }),
+          },
         }),
       ),
     );
 
     const generatedAt = this.now();
-    const view = format === "pdf" && definition.pdf !== undefined ? definition.pdf : definition;
     const document: ExportDocument = {
       title: definition.names.title,
       sheetName: definition.names.sheet,
       generatedAt,
       filters: definition.filters,
-      columns: view.columns,
+      columns,
       rows: this.chunks(definition, view.toRow, first),
       ...(definition.summary && { summary: definition.summary(first) }),
     };

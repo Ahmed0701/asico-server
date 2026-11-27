@@ -12,30 +12,41 @@ GET /api/v1/daily-reports/export?format=xlsx&contractorId=…&reportFrom=2026-01
 
 - **`format`** is `xlsx` or `pdf`, and is required (`400 VALIDATION_ERROR` otherwise).
 - **The filters and the sort are those of the list** (see [frontend-contract.md](frontend-contract.md)), checked by the list's own schema, so an export of "what is on screen" is the same query without the paging. `page` and `limit` are refused (400): an export is never a page.
+- **Choosing the columns.** Every export but the villa payment history takes `columns`: the titles of the columns to keep, comma separated (`columns=Villa Number,Area,Progress`), 1 to 60 of them. They are written in the file's own order, whatever the order asked. A title the file does not have answers `400 EXPORT_COLUMNS_UNKNOWN`, with each unknown title in `details`. Without `columns` every column is written. A workbook missing columns of its import cannot be imported back.
+- **Listing the columns.** `describe=columns` (with the format and the filters) answers `{ data: { columns: ["Villa Number", …] } }` as JSON: the titles that file would have, in its order. Nothing is read, no file is made, no audit entry is written, and it is not counted against the export rate limit.
 - **At most 10,000 records.** More answers `422 EXPORT_TOO_LARGE` before any file is made: narrow the filters.
 - **The file** is named `elecico-<file>-<YYYY-MM-DD>.<format>` (the day is the UTC day), sent as an attachment with `Cache-Control: private, no-store`.
 - **The file is in English**, whatever `Accept-Language` says (`Content-Language: en`); error messages still follow the request. The audit export writes the action and entity labels, not their codes.
 - **Dates and times are UTC.** A column of times is headed `(UTC)`. A text column stays text in a workbook, so a phone number or a villa number keeps its leading zeros. Column widths fit the content, in both formats; a PDF lists the filters that were applied above the table.
-- **Every export writes an audit entry** (`export.<name>`) before the file is made, so it leaves a trace whatever happens to the download. It holds the format, the filters and the number of records, never the rows.
+- **Every export writes an audit entry** (`export.<name>`) before the file is made, so it leaves a trace whatever happens to the download. It holds the format, the filters, the number of records and, when they were chosen, the columns; never the rows.
 - **Rate limit:** 10 exports a minute per user (`429 TOO_MANY_REQUESTS` beyond that).
-- **Who may export:** the `:export` permission of the resource, except the areas, the contractors and the engineers (`:read`) and the contractor's summary (`contractors:summary`). See [permissions.md](permissions.md).
+- **Who may export:** the `:export` permission of the resource, except the areas, the contractors, the engineers and the store (`:read`) and the contractor's summary (`contractors:summary`). See [permissions.md](permissions.md).
 
-The twelve exports. For the seven resources that have an import (see [Exporting and importing again](#exporting-and-importing-again)) a workbook has **the columns of the import first, in its order, and then the columns the import only reads past**: the same titles, in the same order, with the same cell formats (a budget or a progress is a number, a date is a date). A PDF keeps its own columns, as before.
+The fifteen exports. For the seven resources that have an import (see [Exporting and importing again](#exporting-and-importing-again)) a workbook has **the columns of the import first, in its order, and then the columns the import only reads past**: the same titles, in the same order, with the same cell formats (a budget or a progress is a number, a date is a date). A PDF keeps its own columns, as before.
 
-| Route                                 | Permission                  | File                   | Sheet                  | Columns                                                                                                                                                          |
-| ------------------------------------- | --------------------------- | ---------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /villas/export`                  | `villas:export`             | `villas`               | `Villas`               | Villa Number, Owner Name, Area, Block, Plot, Contractor, Electrical Engineer, Civil Engineer, Start Date, Target Date, Budget, Currency, Progress, Created (UTC) |
-| `GET /open-works/export`              | `open-works:export`         | `open-works`           | `Open Works`           | Villa Number, Electrical Phase, Status, Priority, Progress, Contractor, Start Date, End Date, Location, Overdue                                                  |
-| `GET /daily-reports/export`           | `daily-reports:export`      | `daily-reports`        | `Daily Reports`        | Report Date, Contractor, Electrical Engineer, Weather, Workers, Notes                                                                                            |
-| `GET /small-works/export`             | `small-works:export`        | `small-works`          | `Daily Small Works`    | Villa Number, Start Date, End Date, Description, Contractor, Status, Location                                                                                    |
-| `GET /site-reports/export`            | `site-reports:export`       | `site-reports`         | `Site Reports`         | Villa Number, Title, Visit Date, Inspector, Type, Rating, Findings, Recommendations, Location                                                                    |
-| `GET /daily-labour/export`            | `daily-labour:export`       | `daily-labour`         | `Daily Labour`         | Villa Number, Labour Date, Labour Count, Contractor, Notes, Location                                                                                             |
-| `GET /contractors/export`             | `contractors:read`          | `contractors`          | `Contractors`          | Name, Phone, Email, Status, Villas, Created (UTC)                                                                                                                |
-| `GET /civil-engineers/export`         | `civil-engineers:read`      | `civil-engineers`      | `Civil Engineers`      | Name, Phone, Email, Status, Villas, Created (UTC)                                                                                                                |
-| `GET /electrical-engineers/export`    | `electrical-engineers:read` | `electrical-engineers` | `Electrical Engineers` | Name, Phone, Email, Status, Villas, Created (UTC)                                                                                                                |
-| `GET /areas/export`                   | `areas:read`                | `areas`                | `Areas`                | Name, City, Villas, Created (UTC)                                                                                                                                |
-| `GET /contractors/:id/summary/export` | `contractors:summary`       | `contractor-summary`   | `Contractor Summary`   | Villa Number, Area, Block, Plot, Start Date, Target Date                                                                                                         |
-| `GET /audit-logs/export`              | `audit:read`                | `audit-logs`           | `Audit Log`            | Time (UTC), Actor, Actor Email, Action, Entity, Entity ID, IP, User Agent, Request ID                                                                            |
+| Route                                 | Permission                  | File                   | Sheet                  | Columns                                                                                                                                                                  |
+| ------------------------------------- | --------------------------- | ---------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /villas/export`                  | `villas:export`             | `villas`               | `Villas`               | Villa Number, Owner Name, Area, Block, Plot, Contractor, Electrical Engineer, Civil Engineer, Start Date, Target Date, Budget, Currency, Progress, Created (UTC)         |
+| `GET /monthly-progress/export`        | `villas:export`             | `monthly-payments`     | `Monthly Payments`     | Villa Number, Location, Contractor, Progress Now, Last Update (UTC), Paid Progress, Last Payment (UTC), Last Payment Amount, Unpaid Progress, Work Order Value, Owed Now |
+| `GET /open-works/export`              | `open-works:export`         | `open-works`           | `Open Works`           | Villa Number, Electrical Phase, Status, Priority, Progress, Contractor, Start Date, End Date, Location, Overdue, Overdue Days, Created By, Created (UTC), Updated (UTC)  |
+| `GET /daily-reports/export`           | `daily-reports:export`      | `daily-reports`        | `Daily Reports`        | Report Date, Contractor, Electrical Engineer, Weather, Workers, Notes                                                                                                    |
+| `GET /small-works/export`             | `small-works:export`        | `small-works`          | `Daily Small Works`    | Villa Number, Start Date, End Date, Description, Contractor, Status, Location, Deadline (UTC), Due Status, Created By, Created (UTC), Updated (UTC)                      |
+| `GET /site-reports/export`            | `site-reports:export`       | `site-reports`         | `Site Reports`         | Villa Number, Title, Visit Date, Inspector, Type, Rating, Findings, Recommendations, Location                                                                            |
+| `GET /daily-labour/export`            | `daily-labour:export`       | `daily-labour`         | `Daily Labour`         | Villa Number, Labour Date, Labour Count, Contractor, Notes, Location                                                                                                     |
+| `GET /contractors/export`             | `contractors:read`          | `contractors`          | `Contractors`          | Name, Phone, Email, Status, Villas, Created (UTC)                                                                                                                        |
+| `GET /civil-engineers/export`         | `civil-engineers:read`      | `civil-engineers`      | `Civil Engineers`      | Name, Phone, Email, Status, Villas, Created (UTC)                                                                                                                        |
+| `GET /electrical-engineers/export`    | `electrical-engineers:read` | `electrical-engineers` | `Electrical Engineers` | Name, Phone, Email, Status, Villas, Created (UTC)                                                                                                                        |
+| `GET /areas/export`                   | `areas:read`                | `areas`                | `Areas`                | Name, City, Villas, Created (UTC)                                                                                                                                        |
+| `GET /store/items/export`             | `store:read`                | `store-stock`          | `Store Stock`          | Store, Item, Category, Factory, Unit, Stock, Minimum Stock, Stock Status, Active, Last Movement (UTC), Notes, Created (UTC)                                              |
+| `GET /store/movements/export`         | `store:read`                | `store-movements`      | `Store Movements`      | Movement Date, Store, Item, Category, Movement, Change, Unit, Stock After, Villa Number, Supplier Or Receiver, Reference, Notes, Created By, Created (UTC)               |
+| `GET /contractors/:id/summary/export` | `contractors:summary`       | `contractor-summary`   | `Contractor Summary`   | Villa Number, Area, Block, Plot, Start Date, Target Date                                                                                                                 |
+| `GET /audit-logs/export`              | `audit:read`                | `audit-logs`           | `Audit Log`            | Time (UTC), Actor, Actor Email, Action, Entity, Entity ID, IP, User Agent, Request ID                                                                                    |
+
+`GET /villas/export?mewInspection=true&mewInspectionPassed=false` (the MEW Inspection list) makes its own file instead: `mew-inspection`, sheet `MEW Inspection`, the same columns in the workbook and the PDF: Villa Number, Owner Name, Location, Contractor, MEW AC, MEW Electricity, Inspection Date, Inspection Due (In N days, Today, N days late or Not scheduled, from today in APP_TIMEZONE), Inspection Report (the file's name), Report Uploaded (UTC), On The List Since (UTC), Added By. It is not imported back.
+
+`GET /villas/export?mewFollowUp=true&mewInspectionPassed=false` (the MEW Follow Up list) makes its own file instead: `mew-follow-up`, sheet `MEW Follow Up`, the same columns in the workbook and the PDF: Villa Number, Owner Name, Location, Contractor, Progress, MEW AC, MEW Electricity, Inspection Date, Stage (Waiting for approval, Ready for inspection or On MEW inspection), On The List Since (UTC), Added By. It is not imported back.
+
+`GET /villas/export?mewInspectionPassed=true` (the MEW Inspection Passed list) makes its own file instead: `mew-inspection-passed`, sheet `MEW Inspection Passed`, the same columns in the workbook and the PDF: Villa Number, Owner Name, Location, MEW AC, MEW Electricity, Inspection Date, Passed On (UTC), Passed By, Electricity Connection Date. It is not imported back.
 
 ## Imports
 
@@ -223,7 +234,7 @@ An export also has `Location` (the villa's area, block and plot). It is read pas
 - **The phase** is found by name (ignoring case and extra spaces). None is `REFERENCE_NOT_FOUND` on `Electrical Phase`; an inactive phase is `INVALID_VALUE`. If it is switched off between the check and the save, the whole file is refused with `IMPORT_DATA_CHANGED`.
 - **The old columns are gone.** A file with `Title` or `Work Phase` (the headers before this change) is `IMPORT_HEADER_MISMATCH`: use `Electrical Phase` instead.
 
-An export also has `Location` and `Overdue`. They are read past and ignored. The template has neither. A file exported before the automatic open works were removed has a `Source` column, which is not a column any more (`IMPORT_HEADER_MISMATCH`): export it again.
+An export also has `Location`, `Overdue`, `Overdue Days`, `Created By`, `Created (UTC)` and `Updated (UTC)`. They are read past and ignored. The template has none of them. A file exported before the automatic open works were removed has a `Source` column, which is not a column any more (`IMPORT_HEADER_MISMATCH`): export it again.
 
 ### Site reports
 
@@ -261,11 +272,11 @@ An export also has `Location` (the villa's area, block and plot). It is read pas
 
 How the small works differ from the other files:
 
-- **The dates.** Both are required. An end date before the start date is `INVALID_VALUE` on the `End Date` column; a date more than 10 years from today is `INVALID_VALUE` on its own column. A date in the future is fine: the dates are planned. Overdue and due soon are not columns: they are worked out from the end date, the status and the clock, so an export has no such column and a file does not need one.
+- **The dates.** Both are required. An end date before the start date is `INVALID_VALUE` on the `End Date` column; a date more than 10 years from today is `INVALID_VALUE` on its own column. A date in the future is fine: the dates are planned. Overdue and due soon are not columns of the import: they are worked out from the end date, the status and the clock. An export writes them (`Due Status`: Overdue, Due soon, or empty) with `Deadline (UTC)`, `Created By`, `Created (UTC)` and `Updated (UTC)`, and the import reads all five past.
 - **The contractor** is found by name (ignoring case and extra spaces) or by phone (ignoring spaces and dashes). Two records that the text names, such as two of one name, are `AMBIGUOUS_REFERENCE` and are never guessed (the dropdown then offers them by phone); none is `REFERENCE_NOT_FOUND`; an inactive one is `INVALID_VALUE`. Nothing is created: add the contractor first. If a contractor is switched off between the check and the save, the whole file is refused with `IMPORT_DATA_CHANGED`.
 - **The old columns are gone.** A file with `Work Date` or `Done By` is `IMPORT_HEADER_MISMATCH`: add `Start Date`, `End Date` and `Contractor`. A file with `Quantity` or `Unit` (the small works have no quantity any more) is `IMPORT_HEADER_MISMATCH` too: remove the two columns.
 
-An export also has `Location` (the villa's area, block and plot). It is read past and ignored: the villa is found by `Villa Number`. The template does not have it.
+An export also has `Location` (the villa's area, block and plot), `Deadline (UTC)`, `Due Status`, `Created By`, `Created (UTC)` and `Updated (UTC)`. They are read past and ignored: the villa is found by `Villa Number`. The template has none of them.
 
 ### Villas
 
@@ -305,15 +316,15 @@ For the seven resources that have an import, a workbook that was exported can be
 - **One list of columns.** The importable columns come first, in the order of the template, and the informational columns come after them. A test compares the header of every export with the template of its import, so they cannot drift apart.
 - **The informational columns are read past.** A file may have them, once each, in any place, and whatever they hold is ignored (a value that would be invalid in an importable column does not matter). The template does not have them. Any other column is `IMPORT_HEADER_MISMATCH`.
 
-| Import        | Importable columns                       | Informational columns (export only) |
-| ------------- | ---------------------------------------- | ----------------------------------- |
-| Villas        | the template, `Currency` last (optional) | `Progress`, `Created (UTC)`         |
-| Contractors   | the template                             | `Villas`, `Created (UTC)`           |
-| Open works    | the template                             | `Location`, `Overdue`               |
-| Daily reports | the template                             | none                                |
-| Small works   | the template                             | `Location`                          |
-| Site reports  | the template                             | `Location`                          |
-| Daily labour  | the template                             | `Location`                          |
+| Import        | Importable columns                       | Informational columns (export only)                                                        |
+| ------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Villas        | the template, `Currency` last (optional) | `Progress`, `Created (UTC)`                                                                |
+| Contractors   | the template                             | `Villas`, `Created (UTC)`                                                                  |
+| Open works    | the template                             | `Location`, `Overdue`, `Overdue Days`, `Created By`, `Created (UTC)`, `Updated (UTC)`      |
+| Daily reports | the template                             | none                                                                                       |
+| Small works   | the template                             | `Location`, `Deadline (UTC)`, `Due Status`, `Created By`, `Created (UTC)`, `Updated (UTC)` |
+| Site reports  | the template                             | `Location`                                                                                 |
+| Daily labour  | the template                             | `Location`                                                                                 |
 
 - **Cell formats.** Text stays text and keeps its leading zeros (a phone, a plot, a villa number); a date is a date cell and is read as its UTC day; a budget is a number in the major units of its currency (`1250.5`, not `"1250.50 EGP"`); a count and a rating are whole numbers. A text that starts with `=`, `+`, `-` or `@` is written with an apostrophe in front and read back without it. The labels are English words (`Hot`, `In progress`, `Medium`); an import takes the words or the codes, in any case.
 - **Progress** has two formats because it means two things: a villa's progress is an average, shown as text with a decimal (`62.5%`) and is informational; an open work's progress is a whole number from 0 to 100 and is importable (`40`).

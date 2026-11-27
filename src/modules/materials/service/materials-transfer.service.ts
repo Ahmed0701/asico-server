@@ -1,3 +1,4 @@
+import { chooseColumns, describeColumns, type ColumnChoice } from "../../../shared/export/columns.js";
 import { z } from "zod";
 import { audit, withMeta } from "../../../core/audit/audit.js";
 import { prisma } from "../../../core/database/prisma.js";
@@ -471,7 +472,16 @@ export class MaterialsTransferService {
     query: ListDeliveriesQuery,
     actor: Actor,
     ctx: RequestContext,
+    choice: ColumnChoice = {},
   ) {
+    const all = format === "pdf" ? DELIVERY_PDF_COLUMNS : DELIVERY_COLUMNS;
+    if (choice.describe)
+      return describeColumns<{
+        filename: string;
+        contentType: string;
+        write: (out: Parameters<ExportWriter>[1]) => Promise<{ rows: number }>;
+      }>(all);
+    const columns = chooseColumns(all, choice.columns, ctx.locale);
     const first = await this.deliveries.list({ ...query, page: 1, limit: MAX_LIMIT });
     if (first.meta.total > EXPORT_MAX_ROWS) throw tooLarge(ctx);
     const fetch = async (page: number) =>
@@ -484,7 +494,8 @@ export class MaterialsTransferService {
         title: "Material deliveries",
         sheet: "Material deliveries",
         file: "material-deliveries",
-        columns: format === "pdf" ? DELIVERY_PDF_COLUMNS : DELIVERY_COLUMNS,
+        columns,
+        chosen: choice.columns,
         filters: describe(query, {
           search: "Search",
           type: "Type",
@@ -502,7 +513,20 @@ export class MaterialsTransferService {
   }
 
   // What every villa needs, received and still waits for, per material.
-  async exportBalance(format: ExportFormat, query: ListBalanceQuery, actor: Actor, ctx: RequestContext) {
+  async exportBalance(
+    format: ExportFormat,
+    query: ListBalanceQuery,
+    actor: Actor,
+    ctx: RequestContext,
+    choice: ColumnChoice = {},
+  ) {
+    if (choice.describe)
+      return describeColumns<{
+        filename: string;
+        contentType: string;
+        write: (out: Parameters<ExportWriter>[1]) => Promise<{ rows: number }>;
+      }>(BALANCE_COLUMNS);
+    const columns = chooseColumns(BALANCE_COLUMNS, choice.columns, ctx.locale);
     const first = await this.deliveries.balanceList({ ...query, page: 1, limit: MAX_LIMIT });
     if (first.meta.total > EXPORT_MAX_ROWS) throw tooLarge(ctx);
     const fetch = async (page: number) =>
@@ -519,7 +543,8 @@ export class MaterialsTransferService {
         title: "Material balance",
         sheet: "Material balance",
         file: "material-balance",
-        columns: BALANCE_COLUMNS,
+        columns,
+        chosen: choice.columns,
         filters: describe(query, { search: "Villa", type: "Type", status: "Status" }),
         applied: query,
         total: first.meta.total,
@@ -573,6 +598,8 @@ export class MaterialsTransferService {
       sheet: string;
       file: string;
       columns: ExportColumn[];
+      // The titles the caller chose, when it chose (recorded in the audit entry).
+      chosen?: string[] | undefined;
       filters: string[];
       applied: object;
       total: number;
@@ -589,7 +616,12 @@ export class MaterialsTransferService {
           actorId: actor.id,
           action: spec.action,
           entity: spec.entity,
-          after: { format: spec.format, filters: spec.applied, rowCount: spec.total },
+          after: {
+            format: spec.format,
+            filters: spec.applied,
+            rowCount: spec.total,
+            ...(spec.chosen !== undefined && { columns: spec.columns.map((column) => column.title) }),
+          },
         }),
       ),
     );

@@ -1,4 +1,4 @@
-import type { Request } from "express";
+import type { NextFunction, Request, Response } from "express";
 import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import { env } from "../config/env.js";
 import { AppError } from "../errors/AppError.js";
@@ -52,12 +52,21 @@ export function userOrIpKey(req: Request): string {
   return req.user ? `user:${req.user.id}` : `ip:${ipKeyGenerator(req.ip ?? "")}`;
 }
 
-export const exportRateLimiter = createRateLimiter({
+const exportLimiter = createRateLimiter({
   name: "export",
   windowMs: env.EXPORT_RATE_LIMIT_WINDOW_MS,
   limit: () => env.EXPORT_RATE_LIMIT_MAX,
   keyGenerator: userOrIpKey,
 });
+
+// Asking an export only for its column titles (describe=columns) makes no file, so it is not counted.
+export const exportRateLimiter = (req: Request, res: Response, next: NextFunction): void => {
+  if (req.query["describe"] === "columns") {
+    next();
+    return;
+  }
+  void exportLimiter(req, res, next);
+};
 
 // The refresh endpoint, apart from the sign-in and password ones: it is called by every open tab when the access token
 // expires. No user is known yet (the credential is the cookie), so it is counted per client IP.

@@ -10,6 +10,10 @@ import {
   contractorSummaryQuerySchema,
   listContractorsQuerySchema,
 } from "../../../src/modules/contractors/index.js";
+import {
+  listStoreItemsQuerySchema,
+  listStoreMovementsQuerySchema,
+} from "../../../src/modules/store/index.js";
 import { listDailyLabourQuerySchema } from "../../../src/modules/daily-labour/index.js";
 import { listDailyReportsQuerySchema } from "../../../src/modules/daily-reports/index.js";
 import { listElectricalEngineersQuerySchema } from "../../../src/modules/electrical-engineers/index.js";
@@ -22,6 +26,7 @@ import { listOpenWorksQuerySchema } from "../../../src/modules/open-works/index.
 import { listSiteReportsQuerySchema } from "../../../src/modules/site-reports/index.js";
 import { listSmallWorksQuerySchema } from "../../../src/modules/small-works/index.js";
 import { listVillasQuerySchema } from "../../../src/modules/villas/index.js";
+import { monthlyProgressQuerySchema } from "../../../src/modules/monthly-progress/index.js";
 import { formatDate, formatDateTime, formatDecimal } from "../../../src/shared/export/format.js";
 import {
   columnWidth,
@@ -66,6 +71,8 @@ const names = {
 const person = { id: "x1", name: "Mona Hassan" };
 const villaRef = { id: "p1", villaNumber: "007", location: "New Cairo, B1, 007" };
 const created = "2026-03-04T05:06:07.890Z";
+const mutlaa = { id: "w1", name: "Mutlaa" };
+const khitan = { id: "w2", name: "Khitan" };
 
 // Four rows each: a plain one, one with a formula in every free text, one with long and multi-line text, one with Arabic text
 // and every optional value empty.
@@ -156,6 +163,51 @@ function lists() {
           version: 1,
           createdAt: created,
           updatedAt: created,
+        })),
+      ),
+    },
+    store: {
+      // One store, so the stock file has a row per item, as the other files do.
+      warehouses: vi.fn(async () => [mutlaa]),
+      listItems: vi.fn(async () => ({
+        items: rowsOf((n) => ({
+          id: `i${n}`,
+          name: text(n, "Cable 4mm"),
+          category: n === 2 ? "BOX" : "WIRE",
+          factory: n === 4 ? null : { id: "f1", name: text(n, "KWT Wires") },
+          unit: "m",
+          quantity: n === 3 ? 0 : 1250.5,
+          minQuantity: n === 4 ? null : 100,
+          low: n === 3,
+          active: n !== 4,
+          notes: n === 4 ? null : text(n, "Red and black"),
+          stocks: [{ warehouse: mutlaa, quantity: n === 3 ? 0 : 1250.5, low: n === 3 }],
+          lastMovementAt: n === 4 ? null : created,
+          version: 1,
+          createdAt: created,
+          updatedAt: created,
+        })),
+        meta: { total: 4 },
+        summary: { itemCount: 3, lowCount: 1, outCount: 1 },
+      })),
+      listMovements: page(
+        rowsOf((n) => ({
+          id: `m${n}`,
+          item: { id: "i1", name: text(n, "Cable 4mm"), unit: "m", category: "WIRE", factory: null },
+          warehouse: mutlaa,
+          transfer: n === 3 ? { id: "t1", warehouse: khitan } : null,
+          kind: n === 1 ? "RECEIVE" : n === 2 ? "ISSUE" : n === 3 ? "TRANSFER" : "ADJUST",
+          change: n === 2 ? -12.25 : 30,
+          quantity: n === 2 ? 12.25 : 30,
+          balanceAfter: 37.75,
+          villa: n === 2 ? { id: "p1", villaNumber: "007" } : null,
+          party: n === 4 ? null : text(n, "Gulf Cables"),
+          reference: n === 4 ? null : "INV-9",
+          note: n === 4 ? null : text(n, "Monthly count"),
+          movedOn: "2026-03-04",
+          createdBy: n === 4 ? null : person,
+          createdAt: created,
+          latest: n === 1,
         })),
       ),
     },
@@ -372,6 +424,20 @@ const CASES: Case[] = [
     run: (s, f) => s.areasExport(parse(listAreasQuerySchema, f), actor, ctx),
   },
   {
+    name: "store stock",
+    stem: "store-stock",
+    names: EXPORT_NAMES.storeItems,
+    summaryLines: 0,
+    run: (s, f) => s.storeItemsExport(parse(listStoreItemsQuerySchema, f), actor, ctx),
+  },
+  {
+    name: "store movements",
+    stem: "store-movements",
+    names: EXPORT_NAMES.storeMovements,
+    summaryLines: 0,
+    run: (s, f) => s.storeMovementsExport(parse(listStoreMovementsQuerySchema, f), actor, ctx),
+  },
+  {
     name: "contractor summary",
     stem: "contractor-summary",
     names: EXPORT_NAMES.contractorSummary,
@@ -395,6 +461,7 @@ function service() {
     civilEngineers: fake.civilEngineers as never,
     electricalEngineers: fake.electricalEngineers as never,
     areas: fake.areas as never,
+    store: fake.store as never,
     auditLogs: fake.auditLogs as never,
     openWorks: fake.openWorks as never,
     dailyReports: fake.dailyReports as never,
@@ -761,7 +828,10 @@ describe("the filters a file reports", () => {
     "civil engineers": listCivilEngineersQuerySchema,
     "electrical engineers": listElectricalEngineersQuerySchema,
     areas: listAreasQuerySchema,
+    "store stock": listStoreItemsQuerySchema,
+    "store movements": listStoreMovementsQuerySchema,
     "audit log": listAuditLogsQuerySchema,
+    "monthly payments": monthlyProgressQuerySchema,
   } as const;
   const keysOf = (schema: { shape: Record<string, unknown> }) =>
     Object.keys(schema.shape).filter((key) => key !== "page" && key !== "limit");

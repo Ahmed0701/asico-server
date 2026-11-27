@@ -35,6 +35,9 @@ type ImportBase<Row, Lookups> = {
   // The table name (also the audit entity and the ImportBatch entity), and the audit action.
   entity: string;
   action: string;
+  // What a file is imported into, for the guard against loading it twice: the entity, unless an import goes to one of
+  // several places (the store's import goes to a store: the same file may go to each store once).
+  batchEntity?: string;
   // For the template: the sheet's name, what the records are called, and the file name.
   sheetName: string;
   plural: string;
@@ -205,8 +208,8 @@ export class ImportRunner {
     const total = sheet.rows.length;
 
     if (write) {
-      await this.batches.lock(definition.entity, db);
-      if (await this.batches.isImported(definition.entity, fileHash, db)) {
+      await this.batches.lock(definition.batchEntity ?? definition.entity, db);
+      if (await this.batches.isImported(definition.batchEntity ?? definition.entity, fileHash, db)) {
         throw alreadyImported(ctx);
       }
     }
@@ -294,7 +297,12 @@ export class ImportRunner {
             db,
           );
     const batch = await this.batches.create(
-      { entity: definition.entity, fileHash, userId: actor.id, rows: createdIds.length },
+      {
+        entity: definition.batchEntity ?? definition.entity,
+        fileHash,
+        userId: actor.id,
+        rows: createdIds.length,
+      },
       db,
     );
     await audit.record(

@@ -519,8 +519,8 @@ export class VillasService {
     }
   }
 
-  // Taking a villa off the MEW follow-up list starts its MEW file over: both states back to NOT_SUBMITTED and no
-  // inspection day. Same transaction as the mark, audited as a MEW states change; nothing is written when already clear.
+  // Taking a villa off the MEW follow-up list starts its MEW file over: both states back to NOT_SUBMITTED, and no
+  // inspection day nor electricity connection day. Same transaction as the mark, audited as a MEW states change; nothing is written when already clear.
   private async resetMewStates(
     actor: Actor,
     id: string,
@@ -536,16 +536,21 @@ export class VillasService {
       mewAcState: stored.mewAcState,
       mewElecState: stored.mewElecState,
       mewInspectionDate: stored.mewInspectionDate ? toDay(stored.mewInspectionDate) : null,
+      electricityConnectionDate: stored.electricityConnectionDate
+        ? toDay(stored.electricityConnectionDate)
+        : null,
     };
     const after = {
       mewAcState: "NOT_SUBMITTED",
       mewElecState: "NOT_SUBMITTED",
       mewInspectionDate: null,
+      electricityConnectionDate: null,
     } as const;
     if (
       before.mewAcState === after.mewAcState &&
       before.mewElecState === after.mewElecState &&
-      before.mewInspectionDate === null
+      before.mewInspectionDate === null &&
+      before.electricityConnectionDate === null
     ) {
       return;
     }
@@ -565,7 +570,8 @@ export class VillasService {
     );
   }
 
-  // Sets the villa's MEW AC state, its MEW electricity state and its MEW inspection day: any of them.
+  // Sets the villa's MEW AC state, its MEW electricity state, its MEW inspection day and its electricity connection day:
+  // any of them.
   async setMewStates(
     actor: Actor,
     id: string,
@@ -588,6 +594,9 @@ export class VillasService {
           mewAcState: stored.mewAcState,
           mewElecState: stored.mewElecState,
           mewInspectionDate: stored.mewInspectionDate ? toDay(stored.mewInspectionDate) : null,
+          electricityConnectionDate: stored.electricityConnectionDate
+            ? toDay(stored.electricityConnectionDate)
+            : null,
         };
         const after = {
           mewAcState: input.mewAcState ?? before.mewAcState,
@@ -596,11 +605,16 @@ export class VillasService {
             input.mewInspectionDate === undefined
               ? before.mewInspectionDate
               : input.mewInspectionDate && toDay(input.mewInspectionDate),
+          electricityConnectionDate:
+            input.electricityConnectionDate === undefined
+              ? before.electricityConnectionDate
+              : input.electricityConnectionDate && toDay(input.electricityConnectionDate),
         };
         const changed =
           after.mewAcState !== before.mewAcState ||
           after.mewElecState !== before.mewElecState ||
-          after.mewInspectionDate !== before.mewInspectionDate;
+          after.mewInspectionDate !== before.mewInspectionDate ||
+          after.electricityConnectionDate !== before.electricityConnectionDate;
         if (changed) {
           if (!(await this.repository.setMewStates(id, version, input, tx))) {
             throw versionConflict(ctx.locale, (await this.repository.lockVersion(id, tx)) ?? version);

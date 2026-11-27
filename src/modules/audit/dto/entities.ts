@@ -29,6 +29,10 @@ export const ENTITY_LABEL_KEYS = {
   OverheadEmployee: "entities.OverheadEmployee",
   OverheadExpense: "entities.OverheadExpense",
   ProgressPayment: "entities.ProgressPayment",
+  StoreItem: "entities.StoreItem",
+  StoreFactory: "entities.StoreFactory",
+  StoreItemName: "entities.StoreItemName",
+  StoreMovement: "entities.StoreMovement",
   AuditLog: "entities.AuditLog",
 } as const satisfies Record<string, MessageKey>;
 
@@ -97,6 +101,10 @@ export const NAME_FIELD: Record<AuditEntity, string | undefined> = {
   OverheadEmployee: "name",
   OverheadExpense: "description",
   ProgressPayment: "villaNumber",
+  StoreItem: "name",
+  StoreFactory: "name",
+  StoreItemName: "name",
+  StoreMovement: "item",
   AuditLog: undefined,
 };
 

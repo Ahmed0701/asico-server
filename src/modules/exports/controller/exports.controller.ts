@@ -16,7 +16,10 @@ import type { ListDailyReportsQuery } from "../../daily-reports/index.js";
 import type { ListOpenWorksQuery } from "../../open-works/index.js";
 import type { ListSiteReportsQuery } from "../../site-reports/index.js";
 import type { ListSmallWorksQuery } from "../../small-works/index.js";
+import type { ListStoreItemsQuery, ListStoreMovementsQuery } from "../../store/index.js";
 import type { ListVillasQuery } from "../../villas/index.js";
+import type { MonthlyProgressQuery } from "../../monthly-progress/index.js";
+import { sendIfColumns } from "../../../shared/export/columns.js";
 import { ExportsService, type ExportResult } from "../service/exports.service.js";
 import type { ParsedExport } from "../validators/exports.validators.js";
 
@@ -26,6 +29,11 @@ const HEADERS = ["Content-Type", "Content-Disposition", "Content-Language", "Cac
 
 export class ExportsController {
   constructor(private readonly service = new ExportsService()) {}
+
+  monthlyPayments = (req: Request, res: Response) =>
+    this.send(req, res, (actor, ctx) =>
+      this.service.monthlyPaymentsExport(parsed<MonthlyProgressQuery>(req), actor, ctx),
+    );
 
   villas = (req: Request, res: Response) =>
     this.send(req, res, (actor, ctx) => this.service.villasExport(parsed<ListVillasQuery>(req), actor, ctx));
@@ -38,6 +46,16 @@ export class ExportsController {
   dailyReports = (req: Request, res: Response) =>
     this.send(req, res, (actor, ctx) =>
       this.service.dailyReportsExport(parsed<ListDailyReportsQuery>(req), actor, ctx),
+    );
+
+  storeItems = (req: Request, res: Response) =>
+    this.send(req, res, (actor, ctx) =>
+      this.service.storeItemsExport(parsed<ListStoreItemsQuery>(req), actor, ctx),
+    );
+
+  storeMovements = (req: Request, res: Response) =>
+    this.send(req, res, (actor, ctx) =>
+      this.service.storeMovementsExport(parsed<ListStoreMovementsQuery>(req), actor, ctx),
     );
 
   smallWorks = (req: Request, res: Response) =>
@@ -93,6 +111,7 @@ export class ExportsController {
     prepare: (actor: Actor, ctx: RequestContext) => Promise<ExportResult>,
   ): Promise<void> {
     const file = await prepare(actorOf(req), contextOf(req));
+    if (sendIfColumns(res, file)) return;
 
     res.status(200);
     res.setHeader("Content-Type", file.contentType);

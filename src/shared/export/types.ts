@@ -19,7 +19,14 @@ export const isNumericKind = (kind: ColumnKind): boolean =>
 // Column widths are not declared: both formats measure the content.
 // `currencyKey` (an "amount" column only) is the key of the column of the same row that holds the currency code: a workbook
 // shows the amount with that currency's own decimals (three for KWD, two for EGP, none for JPY).
-export type ExportColumn = { key: string; title: string; kind: ColumnKind; currencyKey?: string };
+// `textColor`: the color (#RRGGBB) a cell of this column is written in, from its text; undefined keeps the usual one.
+export type ExportColumn = {
+  key: string;
+  title: string;
+  kind: ColumnKind;
+  currencyKey?: string;
+  textColor?: (text: string) => string | undefined;
+};
 
 export type CellValue = string | number | boolean | Date | null;
 export type ExportRow = Record<string, CellValue>;

@@ -97,6 +97,11 @@ export const SMALL_WORK_IMPORT_COLUMNS = [
 // What the export adds after those columns. A file that carries it is imported as it is: it is not read.
 export const SMALL_WORK_IGNORED_COLUMNS = [
   { header: COLUMN_TITLES.location, kind: "text" },
+  { header: COLUMN_TITLES.deadline, kind: "datetime" },
+  { header: COLUMN_TITLES.dueStatus, kind: "text" },
+  { header: COLUMN_TITLES.createdBy, kind: "text" },
+  { header: COLUMN_TITLES.createdAt, kind: "datetime" },
+  { header: COLUMN_TITLES.updatedAt, kind: "datetime" },
 ] as const satisfies readonly IgnoredColumn[];
 
 const TEMPLATE: TemplateSpec & { fileName: string } = {

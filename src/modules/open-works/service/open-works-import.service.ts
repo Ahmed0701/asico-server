@@ -115,6 +115,10 @@ export const OPEN_WORK_IMPORT_COLUMNS = [
 export const OPEN_WORK_IGNORED_COLUMNS = [
   { header: COLUMN_TITLES.location, kind: "text" },
   { header: COLUMN_TITLES.overdue, kind: "text" },
+  { header: COLUMN_TITLES.overdueDays, kind: "integer" },
+  { header: COLUMN_TITLES.createdBy, kind: "text" },
+  { header: COLUMN_TITLES.createdAt, kind: "datetime" },
+  { header: COLUMN_TITLES.updatedAt, kind: "datetime" },
 ] as const satisfies readonly IgnoredColumn[];
 
 const TEMPLATE: TemplateSpec & { fileName: string } = {

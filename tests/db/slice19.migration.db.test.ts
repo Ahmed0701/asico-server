@@ -30,8 +30,8 @@ const slice19 = names.find((name) => name.endsWith("_slice19_schema"))!;
 const before = names.filter((name) => name < slice19);
 
 describe("the slice 19 migration file", () => {
-  it("comes before the later migrations (villa type, open work notifications, MEW follow up, progress ratio, no automatic open works, MEW states and inspection, MEW inspection passed, MEW inspection date, no ready for inspection, maintenance villas, material deliveries, material items, delivery note files, required default, no fixed materials, users delete permission, owner notes, owner from villa, foreman missions, contractor payments, variation orders, open work progress updated, variation order number ignoring case, open works by villa and phase, villa finance, department overhead, overhead role, villa salary share, overhead expenses, overhead expense files, material delivery MR and PO dates, villa vendors, villa vendors list, villa images, progress payments, progress payment manual, villa material orders, rate limit hits, MEW inspection reports, electrical engineer user, multiple admins, villa delete cascade), and the script that checks it exists", () => {
-    expect(names.slice(-43)).toEqual([
+  it("comes before the later migrations (villa type, open work notifications, MEW follow up, progress ratio, no automatic open works, MEW states and inspection, MEW inspection passed, MEW inspection date, no ready for inspection, maintenance villas, material deliveries, material items, delivery note files, required default, no fixed materials, users delete permission, owner notes, owner from villa, foreman missions, contractor payments, variation orders, open work progress updated, variation order number ignoring case, open works by villa and phase, villa finance, department overhead, overhead role, villa salary share, overhead expenses, overhead expense files, material delivery MR and PO dates, villa vendors, villa vendors list, villa images, progress payments, progress payment manual, villa material orders, rate limit hits, MEW inspection reports, electrical engineer user, multiple admins, villa delete cascade, electricity connection date, store, store factories, store warehouses, store item names, store item name factory), and the script that checks it exists", () => {
+    expect(names.slice(-49)).toEqual([
       slice19,
       "20261112090000_villa_type",
       "20261113090000_open_work_notifications",
@@ -75,6 +75,12 @@ describe("the slice 19 migration file", () => {
       "20270104090000_electrical_engineer_user",
       "20270105090000_multiple_admins",
       "20270106090000_villa_delete_cascade",
+      "20270107090000_electricity_connection_date",
+      "20270108090000_store",
+      "20270109090000_store_factories",
+      "20270110090000_store_warehouses",
+      "20270111090000_store_item_names",
+      "20270112090000_store_item_name_factory",
     ]);
     expect(connectionOf("postgresql://u:p@localhost:5432/asico?schema=public")).toEqual({
       connectionString: "postgresql://u:p@localhost:5432/asico",

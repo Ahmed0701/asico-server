@@ -185,6 +185,11 @@ describe("GET /small-works/export: the file", () => {
       "Contractor",
       "Status",
       "Location",
+      "Deadline (UTC)",
+      "Due Status",
+      "Created By",
+      "Created (UTC)",
+      "Updated (UTC)",
     ]);
     expect(sheet.name).toBe("Daily Small Works");
   });

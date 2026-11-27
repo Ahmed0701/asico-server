@@ -1,3 +1,4 @@
+import { sendIfColumns } from "../../../shared/export/columns.js";
 import type { Request, Response } from "express";
 import { logger } from "../../../core/config/logger.js";
 import { AppError } from "../../../core/errors/AppError.js";
@@ -16,8 +17,10 @@ export class PaymentsTransferController {
   constructor(private readonly service = new PaymentsTransferService()) {}
 
   exportPayments = async (req: Request, res: Response): Promise<void> => {
-    const { format, query } = req.validated.query as ParsedExport<ListPaymentsQuery>;
-    await this.send(req, res, () => this.service.exportPayments(format, query, actorOf(req), contextOf(req)));
+    const { format, query, columns, describe } = req.validated.query as ParsedExport<ListPaymentsQuery>;
+    await this.send(req, res, () =>
+      this.service.exportPayments(format, query, actorOf(req), contextOf(req), { columns, describe }),
+    );
   };
 
   // The template is English, whatever the request asked for, like an export.
@@ -51,6 +54,7 @@ export class PaymentsTransferController {
   // then streamed; a client that leaves mid-download is not an error.
   private async send(req: Request, res: Response, prepare: () => Promise<Prepared>): Promise<void> {
     const file = await prepare();
+    if (sendIfColumns(res, file)) return;
     res.status(200);
     res.setHeader("Content-Type", file.contentType);
     res.setHeader("Content-Disposition", `attachment; filename="${file.filename}"`);

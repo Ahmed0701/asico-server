@@ -103,6 +103,39 @@ describe("exportQuery", () => {
   });
 });
 
+describe("exportQuery: choosing the columns", () => {
+  it("takes the titles to keep, comma separated, trimmed and once each, apart from the filters", () => {
+    const parsed = villas.parse({ format: "xlsx", columns: " Villa Number , Area,Area", block: "B1" });
+    expect(parsed).toMatchObject({ columns: ["Villa Number", "Area"], query: { block: "B1" } });
+    expect(parsed.query).not.toHaveProperty("columns");
+  });
+
+  it("takes describe=columns, and nothing else for describe", () => {
+    expect(villas.parse({ format: "pdf", describe: "columns" })).toMatchObject({ describe: true });
+    expect(issues(villas, { format: "pdf", describe: "rows" })).toEqual([
+      ["describe", "validation.exportDescribeInvalid"],
+    ]);
+  });
+
+  it("refuses an empty choice, and more than 60 columns", () => {
+    for (const columns of ["", " , ", ["Area"]]) {
+      expect(issues(villas, { format: "xlsx", columns }), JSON.stringify(columns)).toEqual([
+        ["columns", "validation.exportColumnsInvalid"],
+      ]);
+    }
+    const many = Array.from({ length: 61 }, (_, i) => `C${i}`).join(",");
+    expect(issues(villas, { format: "xlsx", columns: many })).toEqual([
+      ["columns", "validation.exportColumnsInvalid"],
+    ]);
+  });
+
+  it("leaves both out when they are not sent", () => {
+    const parsed = villas.parse({ format: "xlsx" });
+    expect(parsed).not.toHaveProperty("columns");
+    expect(parsed).not.toHaveProperty("describe");
+  });
+});
+
 describe("describeFilters", () => {
   it("writes one Label: value line per filter, in the order given", () => {
     expect(describeFilters({ area: "New Cairo", block: "B1", plot: "007", search: "nile" })).toEqual([

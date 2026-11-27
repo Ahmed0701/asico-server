@@ -244,11 +244,20 @@ describe.skipIf(!RUN)("the hard test (real HTTP, real PostgreSQL, scratch schema
         for (const res of [removed, vo, payment])
           expect(res.status, JSON.stringify(res.body)).toBeLessThan(500);
         const exists = (await one(`SELECT count(*)::int AS n FROM "Villa" WHERE "id" = $1`, [villa])).n === 1;
-        if (!exists) {
-          expect(vo.status).not.toBe(201);
-          expect(payment.status).not.toBe(201);
+        const kept = (
+          await one(
+            `SELECT (SELECT count(*) FROM "VariationOrder" WHERE "villaId" = $1)
+                  + (SELECT count(*) FROM "ContractorPayment" WHERE "villaId" = $1) AS n`,
+            [villa],
+          )
+        ).n;
+        // Deleting a villa takes what belongs to it: a record saved before the delete went with it, one sent after it was
+        // refused. Either way nothing stays behind a deleted villa.
+        if (!exists) expect(Number(kept)).toBe(0);
+        // The villa still there: what was saved is there with it.
+        if (exists) {
+          expect(Number(kept)).toBe((vo.status === 201 ? 1 : 0) + (payment.status === 201 ? 1 : 0));
         }
-        if (vo.status === 201 || payment.status === 201) expect(exists).toBe(true);
       }
       const orphans = await one(
         `SELECT (SELECT count(*) FROM "VariationOrder" o LEFT JOIN "Villa" v ON v."id" = o."villaId" WHERE v."id" IS NULL)

@@ -185,7 +185,10 @@ function drawHeader(table: Table, y: number): number {
   return y + headerHeight;
 }
 
-type PreparedRow = { cells: { lines: string[]; align: Align; rtl: boolean }[]; height: number };
+type PreparedRow = {
+  cells: { lines: string[]; align: Align; rtl: boolean; color: string | undefined }[];
+  height: number;
+};
 
 // The lines of every cell at the column's width, and the height of the tallest. A row is laid out before it is
 // drawn so that it can be kept whole on one page.
@@ -197,6 +200,7 @@ function prepareRow(table: Table, values: string[]): PreparedRow {
       lines: wrapLines(value, textWidth(table, index), table.body),
       align: (isNumericKind(column.kind) || rtl ? "right" : "left") as Align,
       rtl,
+      color: column.textColor?.(value),
     };
   });
   const lines = Math.max(1, ...cells.map((cell) => cell.lines.length));
@@ -211,6 +215,7 @@ function drawRow(table: Table, y: number, row: PreparedRow, striped: boolean): v
   }
   doc.font(REGULAR).fontSize(fontSize).fillColor(INK);
   row.cells.forEach((cell, index) => {
+    doc.fillColor(cell.color ?? INK);
     cell.lines.forEach((line, number) => {
       drawRuns(
         doc,
@@ -223,6 +228,7 @@ function drawRow(table: Table, y: number, row: PreparedRow, striped: boolean): v
       );
     });
   });
+  doc.fillColor(INK);
   doc
     .moveTo(MARGIN, y + row.height)
     .lineTo(MARGIN + tableWidth, y + row.height)

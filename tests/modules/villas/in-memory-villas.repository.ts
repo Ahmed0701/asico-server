@@ -71,6 +71,7 @@ export type StoredVilla = {
   mewAcState: MewStateValue;
   mewElecState: MewStateValue;
   mewInspectionDate: Date | null;
+  electricityConnectionDate: Date | null;
   version: number;
   createdAt: Date;
   updatedAt: Date;
@@ -170,6 +171,7 @@ export function addVilla({ area, ...overrides }: Partial<StoredVilla> & { area?:
     mewAcState: "NOT_SUBMITTED",
     mewElecState: "NOT_SUBMITTED",
     mewInspectionDate: null,
+    electricityConnectionDate: null,
     version: 1,
     createdAt: now,
     updatedAt: now,
@@ -256,6 +258,7 @@ function toListRow(villa: StoredVilla): VillaListRow {
     mewAcState: villa.mewAcState,
     mewElecState: villa.mewElecState,
     mewInspectionDate: villa.mewInspectionDate,
+    electricityConnectionDate: villa.electricityConnectionDate,
     version: villa.version,
     createdAt: villa.createdAt,
     updatedAt: villa.updatedAt,
@@ -613,6 +616,7 @@ export class InMemoryVillasRepository implements VillasRepository {
           mewAcState: villa.mewAcState,
           mewElecState: villa.mewElecState,
           mewInspectionDate: villa.mewInspectionDate,
+          electricityConnectionDate: villa.electricityConnectionDate,
         }
       : null;
   }
@@ -624,6 +628,8 @@ export class InMemoryVillasRepository implements VillasRepository {
     if (states.mewAcState !== undefined) villa.mewAcState = states.mewAcState;
     if (states.mewElecState !== undefined) villa.mewElecState = states.mewElecState;
     if (states.mewInspectionDate !== undefined) villa.mewInspectionDate = states.mewInspectionDate;
+    if (states.electricityConnectionDate !== undefined)
+      villa.electricityConnectionDate = states.electricityConnectionDate;
     Object.assign(villa, { updatedAt: new Date(), version: villa.version + 1 });
     return true;
   }
@@ -660,6 +666,7 @@ export class InMemoryVillasRepository implements VillasRepository {
       mewAcState: "NOT_SUBMITTED",
       mewElecState: "NOT_SUBMITTED",
       mewInspectionDate: null,
+      electricityConnectionDate: null,
       version: 1,
       createdAt: now,
       updatedAt: now,

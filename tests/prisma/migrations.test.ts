@@ -105,6 +105,12 @@ describe("migration order", () => {
       "electrical_engineer_user",
       "multiple_admins",
       "villa_delete_cascade",
+      "electricity_connection_date",
+      "store",
+      "store_factories",
+      "store_warehouses",
+      "store_item_names",
+      "store_item_name_factory",
     ]);
   });
 

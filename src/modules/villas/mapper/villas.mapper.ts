@@ -70,6 +70,7 @@ export function toListItemDto(row: VillaListRow): VillaListItemDto {
     mewAcState: row.mewAcState,
     mewElecState: row.mewElecState,
     mewInspectionDate: day(row.mewInspectionDate),
+    electricityConnectionDate: day(row.electricityConnectionDate),
     version: row.version,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),

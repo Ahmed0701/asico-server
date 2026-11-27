@@ -45,6 +45,21 @@ enum FactoryType {
   CABLE
 }
 
+// What a store item is, to group and filter the stock.
+enum StoreCategory {
+  WIRE
+  BOX
+  OTHER
+}
+
+// A change of a store item's stock: received into the store, issued out of it, or corrected to a count.
+enum StoreMovementKind {
+  RECEIVE
+  ISSUE
+  ADJUST
+  TRANSFER
+}
+
 enum WorkStatus {
   NOT_STARTED
   IN_PROGRESS
@@ -121,6 +136,7 @@ model User {
   siteReports         SiteReport[]
   dailyLabours        DailyLabour[]
   notifications       NotificationRecipient[]
+  storeMovements      StoreMovement[]         @relation("StoreMovementCreator")
 }
 
 model Permission {
@@ -588,77 +604,81 @@ model Area {
 // CHECK "Villa_budget_check" (budgetMinor >= 0, and budgetMinor and currency are both set or both null).
 // The collation "asico_natural" (ICU, numbers inside text sort by value) is used by the list's ORDER BY.
 model Villa {
-  id                      String                     @id @default(uuid())
-  villaNumber             String                     @unique
-  ownerName               String?
+  id                        String                     @id @default(uuid())
+  villaNumber               String                     @unique
+  ownerName                 String?
   // How the villa is built; null for villas saved before the type existed.
-  villaType               VillaType?
-  areaId                  String
-  block                   String
-  plot                    String
-  civilEngineerId         String
+  villaType                 VillaType?
+  areaId                    String
+  block                     String
+  plot                      String
+  civilEngineerId           String
   // The electrical engineer, if one is set. An engineer with villas cannot be deleted.
-  electricalEngineerId    String?
+  electricalEngineerId      String?
   // The one contractor building the villa; none yet is allowed. A contractor with villas cannot be deleted.
-  contractorId            String?
+  contractorId              String?
   // Calendar days (DATE), no time of day.
-  startDate               DateTime?                  @db.Date
-  targetDate              DateTime?                  @db.Date
+  startDate                 DateTime?                  @db.Date
+  targetDate                DateTime?                  @db.Date
   // The budget in minor units (fils, piastres, cents) with its ISO 4217 currency; both set or both null.
-  budgetMinor             BigInt?
-  currency                String?                    @db.Char(3)
-  createdById             String
+  budgetMinor               BigInt?
+  currency                  String?                    @db.Char(3)
+  createdById               String
   // Set when a person puts the villa on the MEW follow-up list. The marker may be deleted later, so the user can be null
   // while the time stays.
-  mewFollowUpAt           DateTime?
-  mewFollowUpById         String?
+  mewFollowUpAt             DateTime?
+  mewFollowUpById           String?
   // Set when a person marks the villa for MEW inspection. Works like the MEW follow-up mark.
-  mewInspectionAt         DateTime?
-  mewInspectionById       String?
+  mewInspectionAt           DateTime?
+  mewInspectionById         String?
   // Set when a person checks the villa as having passed the MEW inspection: it then leaves the MEW inspection list.
-  mewInspectionPassedAt   DateTime?
-  mewInspectionPassedById String?
+  mewInspectionPassedAt     DateTime?
+  mewInspectionPassedById   String?
   // The villa's MEW state for the AC and for the electricity, set on the MEW follow-up page.
-  mewAcState              MewState                   @default(NOT_SUBMITTED)
-  mewElecState            MewState                   @default(NOT_SUBMITTED)
+  mewAcState                MewState                   @default(NOT_SUBMITTED)
+  mewElecState              MewState                   @default(NOT_SUBMITTED)
   // The day MEW is to inspect the villa (a calendar day, DATE), picked on the MEW follow-up page; null until then.
-  mewInspectionDate       DateTime?                  @db.Date
-  version                 Int                        @default(1)
-  createdAt               DateTime                   @default(now())
-  updatedAt               DateTime                   @updatedAt
-  area                    Area                       @relation(fields: [areaId], references: [id], onDelete: Restrict)
-  civilEngineer           CivilEngineer              @relation(fields: [civilEngineerId], references: [id], onDelete: Restrict)
-  electricalEngineer      ElectricalEngineer?        @relation(fields: [electricalEngineerId], references: [id], onDelete: Restrict)
-  contractor              Contractor?                @relation(fields: [contractorId], references: [id], onDelete: Restrict)
-  createdBy               User                       @relation("VillaCreator", fields: [createdById], references: [id])
-  mewFollowUpBy           User?                      @relation("VillaMewFollowUpMarker", fields: [mewFollowUpById], references: [id], onDelete: SetNull)
-  mewInspectionBy         User?                      @relation("VillaMewInspectionMarker", fields: [mewInspectionById], references: [id], onDelete: SetNull)
-  mewInspectionPassedBy   User?                      @relation("VillaMewInspectionPassedMarker", fields: [mewInspectionPassedById], references: [id], onDelete: SetNull)
-  documents               VillaDocument[]
-  images                  VillaImage[]
-  progressPayments        ProgressPayment[]
-  materialDeliveries      MaterialDelivery[]
-  ownerNotes              OwnerNote[]
-  foremanMissions         ForemanMission[]
-  payments                ContractorPayment[]
-  variationOrders         VariationOrder[]
-  overheadExpenses        OverheadExpense[]
-  finance                 VillaFinance?
+  mewInspectionDate         DateTime?                  @db.Date
+  // The day MEW connected the villa's electricity (a calendar day, DATE), set on the MEW inspection passed page; null
+  // until then.
+  electricityConnectionDate DateTime?                  @db.Date
+  version                   Int                        @default(1)
+  createdAt                 DateTime                   @default(now())
+  updatedAt                 DateTime                   @updatedAt
+  area                      Area                       @relation(fields: [areaId], references: [id], onDelete: Restrict)
+  civilEngineer             CivilEngineer              @relation(fields: [civilEngineerId], references: [id], onDelete: Restrict)
+  electricalEngineer        ElectricalEngineer?        @relation(fields: [electricalEngineerId], references: [id], onDelete: Restrict)
+  contractor                Contractor?                @relation(fields: [contractorId], references: [id], onDelete: Restrict)
+  createdBy                 User                       @relation("VillaCreator", fields: [createdById], references: [id])
+  mewFollowUpBy             User?                      @relation("VillaMewFollowUpMarker", fields: [mewFollowUpById], references: [id], onDelete: SetNull)
+  mewInspectionBy           User?                      @relation("VillaMewInspectionMarker", fields: [mewInspectionById], references: [id], onDelete: SetNull)
+  mewInspectionPassedBy     User?                      @relation("VillaMewInspectionPassedMarker", fields: [mewInspectionPassedById], references: [id], onDelete: SetNull)
+  documents                 VillaDocument[]
+  images                    VillaImage[]
+  progressPayments          ProgressPayment[]
+  materialDeliveries        MaterialDelivery[]
+  ownerNotes                OwnerNote[]
+  foremanMissions           ForemanMission[]
+  payments                  ContractorPayment[]
+  variationOrders           VariationOrder[]
+  overheadExpenses          OverheadExpense[]
+  finance                   VillaFinance?
   // When the villa was added to the Vendors list (by hand); null while it is not on it.
-  vendorsListedAt         DateTime?
+  vendorsListedAt           DateTime?
   // The factories assigned to supply the villa (the Vendors page): one switchgear factory and one cable factory.
-  switchgearFactoryId     String?
-  switchgearFactory       Factory?                   @relation("VillaSwitchgearFactory", fields: [switchgearFactoryId], references: [id], onDelete: Restrict)
-  cableFactoryId          String?
-  cableFactory            Factory?                   @relation("VillaCableFactory", fields: [cableFactoryId], references: [id], onDelete: Restrict)
-  materialRequirements    VillaMaterialRequirement[]
-  materialOrders          VillaMaterialOrder[]
-  mewInspectionReport     MewInspectionReport?
-  phaseProgress           VillaPhaseProgress[]
-  workItems               WorkItem[]
-  dailySmallWorks         DailySmallWork[]
-  siteReports             SiteReport[]
-  dailyLabours            DailyLabour[]
+  switchgearFactoryId       String?
+  switchgearFactory         Factory?                   @relation("VillaSwitchgearFactory", fields: [switchgearFactoryId], references: [id], onDelete: Restrict)
+  cableFactoryId            String?
+  cableFactory              Factory?                   @relation("VillaCableFactory", fields: [cableFactoryId], references: [id], onDelete: Restrict)
+  materialRequirements      VillaMaterialRequirement[]
+  materialOrders            VillaMaterialOrder[]
+  mewInspectionReport       MewInspectionReport?
+  phaseProgress             VillaPhaseProgress[]
+  workItems                 WorkItem[]
+  dailySmallWorks           DailySmallWork[]
+  siteReports               SiteReport[]
+  dailyLabours              DailyLabour[]
+  storeMovements            StoreMovement[]
 
   @@unique([areaId, block, plot])
   @@index([areaId])
@@ -1049,4 +1069,117 @@ model MewInspectionReport {
   uploadedAt   DateTime
 
   @@index([uploadedById])
+}
+
+// An item kept in the company store (a wire, a box, anything): what it is, its unit, how much is in stock now, and the
+// minimum below which it counts as low. The quantity only changes through a StoreMovement, in the same transaction.
+model StoreItem {
+  id          String          @id @default(uuid())
+  name        String
+  category    StoreCategory
+  unit        String          @default("pcs")
+  // The minimum applies in each store: an item is low in a store when its stock there is at or below it.
+  minQuantity Decimal?        @db.Decimal(12, 2)
+  active      Boolean         @default(true)
+  notes       String?
+  // The factory it comes from: required for a wire or a box (one of that category's factories), none for anything else.
+  factoryId   String?
+  factory     StoreFactory?   @relation(fields: [factoryId], references: [id], onDelete: Restrict)
+  stocks      StoreStock[]
+  movements   StoreMovement[]
+  version     Int             @default(1)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@index([category])
+  @@index([factoryId])
+}
+
+// A store (a place the company keeps stock): Mutlaa and Khitan. Every item has a stock in each.
+model StoreWarehouse {
+  id        String          @id @default(uuid())
+  name      String
+  sortOrder Int             @default(0)
+  stocks    StoreStock[]
+  movements StoreMovement[]
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+}
+
+// An item's stock in one store, never below zero. A missing row is a stock of zero.
+model StoreStock {
+  itemId      String
+  item        StoreItem      @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  warehouseId String
+  warehouse   StoreWarehouse @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  quantity    Decimal        @default(0) @db.Decimal(12, 2)
+  updatedAt   DateTime       @updatedAt
+
+  @@id([itemId, warehouseId])
+  @@index([warehouseId])
+}
+
+// A name an item can be given, kept in a list by category, so adding an item is picking its name rather than typing it.
+// A name is unique within its category, whatever the case.
+model StoreItemName {
+  id        String        @id @default(uuid())
+  name      String
+  category  StoreCategory
+  // Like an item: a wire comes from one of the wire factories, anything else from none. Adding an item from this entry
+  // gives it this category, factory and unit.
+  factoryId String?
+  factory   StoreFactory? @relation(fields: [factoryId], references: [id], onDelete: Restrict)
+  unit      String        @default("Pcs")
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  @@index([category])
+  @@index([factoryId])
+}
+
+// A factory the store's wires or boxes come from (never OTHER). Its name is unique within its category, whatever the
+// case. A factory that items come from is not deleted.
+model StoreFactory {
+  id        String          @id @default(uuid())
+  name      String
+  category  StoreCategory
+  items     StoreItem[]
+  names     StoreItemName[]
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+
+  @@index([category])
+}
+
+// One change of an item's stock, and the stock after it. `change` is signed: more than zero for a receipt, less than zero
+// for an issue, either for a correction. An issue may name the villa it went to (kept as history: a deleted villa leaves
+// the movement without it). `party` is the supplier of a receipt or who took an issue.
+model StoreMovement {
+  id           String            @id @default(uuid())
+  itemId       String
+  item         StoreItem         @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  // The store whose stock it changed; `balanceAfter` is that store's stock right after it.
+  warehouseId  String
+  warehouse    StoreWarehouse    @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  // A transfer is two movements with the same `transferId`: out of one store (less than zero) and into the other.
+  transferId   String?
+  kind         StoreMovementKind
+  change       Decimal           @db.Decimal(12, 2)
+  balanceAfter Decimal           @db.Decimal(12, 2)
+  villaId      String?
+  villa        Villa?            @relation(fields: [villaId], references: [id], onDelete: SetNull)
+  party        String?
+  reference    String?
+  note         String?
+  movedOn      DateTime          @db.Date
+  createdById  String?
+  createdBy    User?             @relation("StoreMovementCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt    DateTime          @default(now())
+
+  @@index([itemId, warehouseId, createdAt(sort: Desc)])
+  @@index([warehouseId])
+  @@index([transferId])
+  @@index([villaId])
+  @@index([movedOn])
+  @@index([createdById])
 }

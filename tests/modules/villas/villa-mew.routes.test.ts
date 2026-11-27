@@ -264,7 +264,12 @@ describe("taking a villa off MEW follow-up", () => {
   it("resets its MEW states to NOT_SUBMITTED and clears the inspection day, audited as a MEW states change", async () => {
     await send("post", followUp());
     await send("patch", `/villas/${villa.id}/mew-states`, {
-      body: { mewAcState: "APPROVED", mewElecState: "RUNNING", mewInspectionDate: "2026-12-01" },
+      body: {
+        mewAcState: "APPROVED",
+        mewElecState: "RUNNING",
+        mewInspectionDate: "2026-12-01",
+        electricityConnectionDate: "2026-12-15",
+      },
     });
 
     const off = await send("delete", followUp());
@@ -275,13 +280,19 @@ describe("taking a villa off MEW follow-up", () => {
       mewAcState: "NOT_SUBMITTED",
       mewElecState: "NOT_SUBMITTED",
       mewInspectionDate: null,
+      electricityConnectionDate: null,
     });
     expect(off.headers["etag"]).toBe(`"${live().version}"`);
     const last = auditRows().at(-1)!;
     expect(last).toMatchObject({
       action: "villa.mew_states",
       before: { mewAcState: "APPROVED", mewElecState: "RUNNING", mewInspectionDate: "2026-12-01" },
-      after: { mewAcState: "NOT_SUBMITTED", mewElecState: "NOT_SUBMITTED", mewInspectionDate: null },
+      after: {
+        mewAcState: "NOT_SUBMITTED",
+        mewElecState: "NOT_SUBMITTED",
+        mewInspectionDate: null,
+        electricityConnectionDate: null,
+      },
     });
   });
 
@@ -350,6 +361,23 @@ describe("PATCH /villas/:id/mew-states", () => {
     const cleared = await send("patch", url(), { body: { mewInspectionDate: null } });
     expect(cleared.body.data.mewInspectionDate).toBeNull();
     expect((await send("patch", url(), { body: { mewInspectionDate: "next week" } })).status).toBe(400);
+  });
+
+  it("sets the electricity connection day, clears it with null, and refuses a value that is not a day", async () => {
+    const set = await send("patch", url(), { body: { electricityConnectionDate: "2026-12-15" } });
+
+    expect(set.status).toBe(200);
+    expect(set.body.data).toMatchObject({ electricityConnectionDate: "2026-12-15", mewInspectionDate: null });
+    expect(auditRows().at(-1)).toMatchObject({
+      action: "villa.mew_states",
+      before: { electricityConnectionDate: null },
+      after: { electricityConnectionDate: "2026-12-15" },
+    });
+    expect((await send("get", `/villas/${villa.id}`)).body.data.electricityConnectionDate).toBe("2026-12-15");
+
+    const cleared = await send("patch", url(), { body: { electricityConnectionDate: null } });
+    expect(cleared.body.data.electricityConnectionDate).toBeNull();
+    expect((await send("patch", url(), { body: { electricityConnectionDate: "soon" } })).status).toBe(400);
   });
 
   it("writes nothing when the states are already as asked", async () => {

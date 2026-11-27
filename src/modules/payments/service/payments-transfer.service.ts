@@ -1,3 +1,4 @@
+import { chooseColumns, describeColumns, type ColumnChoice } from "../../../shared/export/columns.js";
 import { z } from "zod";
 import { audit, withMeta } from "../../../core/audit/audit.js";
 import { prisma } from "../../../core/database/prisma.js";
@@ -362,7 +363,21 @@ export class PaymentsTransferService {
   ) {}
 
   // Every payment of the filters, one row each, with the totals above the table.
-  async exportPayments(format: ExportFormat, query: ListPaymentsQuery, actor: Actor, ctx: RequestContext) {
+  async exportPayments(
+    format: ExportFormat,
+    query: ListPaymentsQuery,
+    actor: Actor,
+    ctx: RequestContext,
+    choice: ColumnChoice = {},
+  ) {
+    const all = format === "pdf" ? PDF_COLUMNS : COLUMNS;
+    if (choice.describe)
+      return describeColumns<{
+        filename: string;
+        contentType: string;
+        write: (out: Parameters<ExportWriter>[1]) => Promise<{ rows: number }>;
+      }>(all);
+    const columns = chooseColumns(all, choice.columns, ctx.locale);
     const first = await this.payments.list({ ...query, page: 1, limit: MAX_LIMIT });
     if (first.meta.total > EXPORT_MAX_ROWS) throw tooLarge(ctx);
     const fetch = async (page: number) =>
@@ -380,7 +395,12 @@ export class PaymentsTransferService {
           actorId: actor.id,
           action: "export.payments",
           entity: "ContractorPayment",
-          after: { format, filters: query, rowCount: first.meta.total },
+          after: {
+            format,
+            filters: query,
+            rowCount: first.meta.total,
+            ...(choice.columns !== undefined && { columns: columns.map((column) => column.title) }),
+          },
         }),
       ),
     );
@@ -390,7 +410,7 @@ export class PaymentsTransferService {
       sheetName: "Payments",
       generatedAt,
       filters: describe(query, { search: "Search", status: "Status", overdue: "Overdue only" }),
-      columns: format === "pdf" ? PDF_COLUMNS : COLUMNS,
+      columns,
       rows: this.pages(first.items, first.meta.total, fetch),
       summary,
     };

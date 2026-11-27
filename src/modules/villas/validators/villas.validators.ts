@@ -152,18 +152,21 @@ export type ListVillasQuery = z.output<typeof listVillasQuerySchema>;
 
 // The villa's MEW states: either or both, each NOT_SUBMITTED, RUNNING or APPROVED.
 const mewState = z.enum(MEW_STATES, { error: "validation.mewStateInvalid" });
-// The villa's MEW details: either state, and the inspection day (YYYY-MM-DD, or null to clear it).
+// The villa's MEW details: either state, the inspection day and the electricity connection day (YYYY-MM-DD, or null to
+// clear it).
 export const mewStatesSchema = z
   .strictObject({
     mewAcState: mewState.optional(),
     mewElecState: mewState.optional(),
     mewInspectionDate: nullableDate.optional(),
+    electricityConnectionDate: nullableDate.optional(),
   })
   .refine(
     (value) =>
       value.mewAcState !== undefined ||
       value.mewElecState !== undefined ||
-      value.mewInspectionDate !== undefined,
+      value.mewInspectionDate !== undefined ||
+      value.electricityConnectionDate !== undefined,
     {
       error: "validation.atLeastOneField",
     },

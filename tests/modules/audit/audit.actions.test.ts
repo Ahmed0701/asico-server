@@ -52,6 +52,16 @@ const ENGLISH: Record<string, string> = {
   "electrical_engineer.delete": "Deleted an electrical engineer",
   "electrical_engineer.transfer_villas": "Moved an electrical engineer's villas to another engineer",
   "export.areas": "Exported areas",
+  "export.store-items": "Exported the store stock",
+  "store.transfer": "Transferred stock between stores",
+  "store.import": "Imported stock items",
+  "store_factory.create": "Added a store factory",
+  "store_factory.update": "Renamed a store factory",
+  "store_factory.delete": "Deleted a store factory",
+  "store_item_name.create": "Added a name to the item names list",
+  "store_item_name.update": "Changed an item of the items list",
+  "store_item_name.delete": "Removed a name from the item names list",
+  "export.store-movements": "Exported the store movements",
   "export.audit-logs": "Exported the audit log",
   "export.civil-engineers": "Exported civil engineers",
   "export.contractor-summary": "Exported the contractor summary",
@@ -67,6 +77,7 @@ const ENGLISH: Record<string, string> = {
   "export.material-balance": "Exported the material balance",
   "export.small-works": "Exported daily small works",
   "export.villas": "Exported villas",
+  "export.monthly-payments": "Exported the monthly payments",
   "open_work.create": "Created an open work",
   "open_work.update": "Updated an open work",
   "open_work.delete": "Deleted an open work",
@@ -105,6 +116,13 @@ const ENGLISH: Record<string, string> = {
   "maintenance.solved": "Checked a maintenance villa as solved",
   "maintenance.solved_undo": "Took back a maintenance villa's solved",
   "owner_note.create": "Added an owner note",
+  "store_item.create": "Added a store item",
+  "store_item.update": "Changed a store item",
+  "store_item.delete": "Deleted a store item",
+  "store.receive": "Received stock into the store",
+  "store.issue": "Issued stock from the store",
+  "store.adjust": "Corrected a store count",
+  "store.undo": "Took back a store movement",
   "owner_note.update": "Updated an owner note",
   "owner_note.delete": "Deleted an owner note",
   "owner_note.done": "Checked an owner note as done",
@@ -170,7 +188,7 @@ const ENGLISH: Record<string, string> = {
 describe("action labels", () => {
   it("knows exactly the actions of the list above", () => {
     expect(Object.keys(ACTION_LABEL_KEYS).sort()).toEqual(Object.keys(ENGLISH).sort());
-    expect(Object.keys(ENGLISH)).toHaveLength(146);
+    expect(Object.keys(ENGLISH)).toHaveLength(164);
   });
 
   it.each(Object.entries(ENGLISH))("%s reads %j in English", (code, english) => {

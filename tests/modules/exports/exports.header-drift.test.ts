@@ -252,9 +252,16 @@ describe("what differs between the resources", () => {
     expect(Object.fromEntries(cases.map((c) => [c.name, c.ignored.map((column) => column.header)]))).toEqual({
       villas: ["Progress", "Created (UTC)"],
       contractors: ["Villas", "Created (UTC)"],
-      "open works": ["Location", "Overdue"],
+      "open works": ["Location", "Overdue", "Overdue Days", "Created By", "Created (UTC)", "Updated (UTC)"],
       "daily reports": [],
-      "small works": ["Location"],
+      "small works": [
+        "Location",
+        "Deadline (UTC)",
+        "Due Status",
+        "Created By",
+        "Created (UTC)",
+        "Updated (UTC)",
+      ],
       "site reports": ["Location"],
       "daily labour": ["Location"],
     });

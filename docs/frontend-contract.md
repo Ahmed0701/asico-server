@@ -123,16 +123,16 @@ A session is an **access token** (a JWT, 15 minutes by default, kept in memory a
 
 #### `MeDto`
 
-| Field         | Type       | Notes                                                                          |
-| ------------- | ---------- | ------------------------------------------------------------------------------ |
-| `id`          | `string`   | uuid                                                                           |
-| `name`        | `string`   |                                                                                |
-| `email`       | `string`   | The sign-in email.                                                             |
-| `role`        | `Role`     |                                                                                |
-| `isActive`    | `boolean`  |                                                                                |
-| `version`     | `number`   | Counts the changes, from 1. Send it back as `If-Match` to refuse an overwrite. |
-| `createdAt`   | `string`   | ISO 8601 instant, UTC.                                                         |
-| `permissions` | `string[]` | Permission codes (see permissions.md). An ADMIN gets all of them.              |
+| Field           | Type              | Notes                                                                                                                                                         |
+| --------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`            | `string`          | uuid                                                                                                                                                          |
+| `name`          | `string`          |                                                                                                                                                               |
+| `email`         | `string`          | The sign-in email.                                                                                                                                            |
+| `role`          | `Role`            |                                                                                                                                                               |
+| `isActive`      | `boolean`         |                                                                                                                                                               |
+| `version`       | `number`          | Counts the changes, from 1. Send it back as `If-Match` to refuse an overwrite.                                                                                |
+| `createdAt`     | `string`          | ISO 8601 instant, UTC.                                                                                                                                        |
+| `permissions`   | `string[]`        | Permission codes (see permissions.md). An ADMIN gets all of them.                                                                                             |
 | `engineerScope` | `true` (optional) | Only for a user linked to an electrical engineer: it sees only that engineer's villas, never a villa's budget or the payments owed. Absent for everyone else. |
 
 #### `AccessTokenDto`
@@ -294,14 +294,14 @@ Users are created by an administrator (or someone with `users:create`), who choo
 
 <!-- body: createUserSchema -->
 
-| Field         | Required | Type                               | Notes                                                                               |
-| ------------- | -------- | ---------------------------------- | ----------------------------------------------------------------------------------- |
-| `name`        | Yes      | text, 1 to 100 characters          |                                                                                     |
-| `email`       | Yes      | email, lower-cased                 |                                                                                     |
-| `password`    | Yes      | text, 8 to 72 bytes                | The user's first password. It is never returned.                                    |
+| Field         | Required | Type                                       | Notes                                                                                                                                                     |
+| ------------- | -------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`        | Yes      | text, 1 to 100 characters                  |                                                                                                                                                           |
+| `email`       | Yes      | email, lower-cased                         |                                                                                                                                                           |
+| `password`    | Yes      | text, 8 to 72 bytes                        | The user's first password. It is never returned.                                                                                                          |
 | `role`        | No       | `ADMIN` or `EMPLOYEE` (default `EMPLOYEE`) | `EMPLOYEE` is an engineer. Only an ADMIN may create an ADMIN (`ROLE_ADMIN_ONLY`); an ADMIN's permissions are implied, so `permissions` is ignored for it. |
-| `isActive`    | No       | `true` or `false` (default `true`) | false makes an account that cannot sign in yet.                                     |
-| `permissions` | No       | array of permission codes          | Needs `permissions:assign` as well as `users:create` when not empty. Omit for none. |
+| `isActive`    | No       | `true` or `false` (default `true`)         | false makes an account that cannot sign in yet.                                                                                                           |
+| `permissions` | No       | array of permission codes                  | Needs `permissions:assign` as well as `users:create` when not empty. Omit for none.                                                                       |
 
 **Role** `PATCH /users/:id/role` (`If-Match` optional, needs `users:update`, and the caller must be an ADMIN: `ROLE_ADMIN_ONLY`) makes a user an ADMIN or an EMPLOYEE (an engineer), so there can be more than one ADMIN. Answers the `MeDto`. Never on yourself (`USER_ROLE_SELF`), so an ADMIN is always left. The account of an electrical engineer cannot be an ADMIN (`USER_IS_ENGINEER_ACCOUNT`): unlink it first. An ADMIN keeps no stored permissions; a user made an EMPLOYEE starts with none. The same role changes nothing. An ADMIN cannot be deactivated or deleted: make it an EMPLOYEE first.
 
@@ -776,68 +776,70 @@ The centre of the system: everything else (open works, reports, labour, progress
 
 #### `VillaListItemDto`
 
-| Field                 | Type                     | Notes                                                                                                                                                                                               |
-| --------------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`                  | `string`                 | uuid                                                                                                                                                                                                |
-| `villaNumber`         | `string`                 |                                                                                                                                                                                                     |
-| `ownerName`           | `string \| null`         |                                                                                                                                                                                                     |
-| `villaType`           | `VillaTypeValue \| null` | How the villa is built: `ACICO_SYSTEM` or `CONVENTIONAL`. null when it has not been set.                                                                                                            |
-| `area`                | `string`                 | The area's name, with its id beside it.                                                                                                                                                             |
-| `areaId`              | `string`                 | The area's id.                                                                                                                                                                                      |
-| `block`               | `string`                 |                                                                                                                                                                                                     |
-| `plot`                | `string`                 |                                                                                                                                                                                                     |
-| `location`            | `string`                 | "<area> . <block> . <plot>", as the list shows and sorts it.                                                                                                                                        |
-| `civilEngineer`       | `Party`                  | `{ id, name }`.                                                                                                                                                                                     |
-| `electricalEngineer`  | `Party \| null`          | `{ id, name }`, or null.                                                                                                                                                                            |
-| `contractor`          | `Party \| null`          | `{ id, name }`, or null while none is set.                                                                                                                                                          |
-| `startDate`           | `string \| null`         | Calendar days, YYYY-MM-DD.                                                                                                                                                                          |
-| `targetDate`          | `string \| null`         |                                                                                                                                                                                                     |
-| `budgetMinor`         | `number \| null`         | The budget in minor units (an integer) with its ISO 4217 currency; both null when there is no budget.                                                                                               |
-| `currency`            | `string \| null`         |                                                                                                                                                                                                     |
-| `progress`            | `number`                 | Overall progress, 0 to 100: the progress ratios of the active phases whose open work on the villa is done (100) added up, never more than 100 (0 when none is done). Derived on read, never stored. |
-| `mewFollowUp`         | `VillaMarkDto \| null`   | Set only by a person (POST /villas/:id/mew-follow-up). null: not on the MEW follow-up list.                                                                                                         |
-| `mewInspection`       | `VillaMarkDto \| null`   | Set only by a person (POST /villas/:id/mew-inspection). null: not on the MEW inspection list.                                                                                                       |
-| `mewInspectionPassed` | `VillaMarkDto \| null`   | Set only by a person (POST /villas/:id/mew-inspection-passed). null: has not passed the MEW inspection.                                                                                             |
-| `mewAcState`          | `MewStateValue`          | Where the villa's file stands with MEW: NOT_SUBMITTED, RUNNING or APPROVED (PATCH /villas/:id/mew-states).                                                                                          |
-| `mewElecState`        | `MewStateValue`          |                                                                                                                                                                                                     |
-| `mewInspectionDate`   | `string \| null`         | The day MEW is to inspect the villa, YYYY-MM-DD; null until it is picked (PATCH /villas/:id/mew-states).                                                                                            |
-| `version`             | `number`                 | Counts the changes, from 1. Send it back as `If-Match` to refuse an overwrite.                                                                                                                      |
-| `createdAt`           | `string`                 | ISO 8601 instant, UTC.                                                                                                                                                                              |
-| `updatedAt`           | `string`                 | ISO 8601 instant, UTC.                                                                                                                                                                              |
+| Field                       | Type                     | Notes                                                                                                                                                                                                                               |
+| --------------------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                        | `string`                 | uuid                                                                                                                                                                                                                                |
+| `villaNumber`               | `string`                 |                                                                                                                                                                                                                                     |
+| `ownerName`                 | `string \| null`         |                                                                                                                                                                                                                                     |
+| `villaType`                 | `VillaTypeValue \| null` | How the villa is built: `ACICO_SYSTEM` or `CONVENTIONAL`. null when it has not been set.                                                                                                                                            |
+| `area`                      | `string`                 | The area's name, with its id beside it.                                                                                                                                                                                             |
+| `areaId`                    | `string`                 | The area's id.                                                                                                                                                                                                                      |
+| `block`                     | `string`                 |                                                                                                                                                                                                                                     |
+| `plot`                      | `string`                 |                                                                                                                                                                                                                                     |
+| `location`                  | `string`                 | "<area> . <block> . <plot>", as the list shows and sorts it.                                                                                                                                                                        |
+| `civilEngineer`             | `Party`                  | `{ id, name }`.                                                                                                                                                                                                                     |
+| `electricalEngineer`        | `Party \| null`          | `{ id, name }`, or null.                                                                                                                                                                                                            |
+| `contractor`                | `Party \| null`          | `{ id, name }`, or null while none is set.                                                                                                                                                                                          |
+| `startDate`                 | `string \| null`         | Calendar days, YYYY-MM-DD.                                                                                                                                                                                                          |
+| `targetDate`                | `string \| null`         |                                                                                                                                                                                                                                     |
+| `budgetMinor`               | `number \| null`         | The budget in minor units (an integer) with its ISO 4217 currency; both null when there is no budget.                                                                                                                               |
+| `currency`                  | `string \| null`         |                                                                                                                                                                                                                                     |
+| `progress`                  | `number`                 | Overall progress, 0 to 100: the progress ratios of the active phases whose open work on the villa is done (100) added up, never more than 100 (0 when none is done). Derived on read, never stored.                                 |
+| `mewFollowUp`               | `VillaMarkDto \| null`   | Set only by a person (POST /villas/:id/mew-follow-up). null: not on the MEW follow-up list.                                                                                                                                         |
+| `mewInspection`             | `VillaMarkDto \| null`   | Set only by a person (POST /villas/:id/mew-inspection). null: not on the MEW inspection list.                                                                                                                                       |
+| `mewInspectionPassed`       | `VillaMarkDto \| null`   | Set only by a person (POST /villas/:id/mew-inspection-passed). null: has not passed the MEW inspection.                                                                                                                             |
+| `mewAcState`                | `MewStateValue`          | Where the villa's file stands with MEW: NOT_SUBMITTED, RUNNING or APPROVED (PATCH /villas/:id/mew-states).                                                                                                                          |
+| `mewElecState`              | `MewStateValue`          |                                                                                                                                                                                                                                     |
+| `mewInspectionDate`         | `string \| null`         | The day MEW is to inspect the villa, YYYY-MM-DD; null until it is picked (PATCH /villas/:id/mew-states).                                                                                                                            |
+| `electricityConnectionDate` | `string \| null`         | The day MEW connected the villa's electricity, YYYY-MM-DD; null until it is set (PATCH /villas/:id/mew-states, on the MEW inspection passed page). Cleared with the other MEW details when the villa leaves the MEW follow-up list. |
+| `version`                   | `number`                 | Counts the changes, from 1. Send it back as `If-Match` to refuse an overwrite.                                                                                                                                                      |
+| `createdAt`                 | `string`                 | ISO 8601 instant, UTC.                                                                                                                                                                                                              |
+| `updatedAt`                 | `string`                 | ISO 8601 instant, UTC.                                                                                                                                                                                                              |
 
 #### `VillaDetailDto`
 
-| Field                 | Type                                  | Notes                                                                                                                                                                                               |
-| --------------------- | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`                  | `string`                              | uuid                                                                                                                                                                                                |
-| `villaNumber`         | `string`                              |                                                                                                                                                                                                     |
-| `ownerName`           | `string \| null`                      |                                                                                                                                                                                                     |
-| `villaType`           | `VillaTypeValue \| null`              | `ACICO_SYSTEM` or `CONVENTIONAL`, or null.                                                                                                                                                          |
-| `area`                | `string`                              | The area's name, with its id beside it.                                                                                                                                                             |
-| `areaId`              | `string`                              |                                                                                                                                                                                                     |
-| `block`               | `string`                              |                                                                                                                                                                                                     |
-| `plot`                | `string`                              |                                                                                                                                                                                                     |
-| `location`            | `string`                              | "<area> . <block> . <plot>", as the list shows and sorts it.                                                                                                                                        |
-| `startDate`           | `string \| null`                      | Calendar days, YYYY-MM-DD.                                                                                                                                                                          |
-| `targetDate`          | `string \| null`                      |                                                                                                                                                                                                     |
-| `budgetMinor`         | `number \| null`                      | The budget in minor units (an integer) with its ISO 4217 currency; both null when there is no budget.                                                                                               |
-| `currency`            | `string \| null`                      |                                                                                                                                                                                                     |
-| `progress`            | `number`                              | Overall progress, 0 to 100: the progress ratios of the active phases whose open work on the villa is done (100) added up, never more than 100 (0 when none is done). Derived on read, never stored. |
-| `mewFollowUp`         | `VillaMarkDto \| null`                | Set only by a person (POST /villas/:id/mew-follow-up). null: not on the MEW follow-up list.                                                                                                         |
-| `mewInspection`       | `VillaMarkDto \| null`                | Set only by a person (POST /villas/:id/mew-inspection). null: not on the MEW inspection list.                                                                                                       |
-| `mewInspectionPassed` | `VillaMarkDto \| null`                | Set only by a person (POST /villas/:id/mew-inspection-passed). null: has not passed the MEW inspection.                                                                                             |
-| `mewAcState`          | `MewStateValue`                       | Where the villa's file stands with MEW: NOT_SUBMITTED, RUNNING or APPROVED (PATCH /villas/:id/mew-states).                                                                                          |
-| `mewElecState`        | `MewStateValue`                       |                                                                                                                                                                                                     |
-| `mewInspectionDate`   | `string \| null`                      | The day MEW is to inspect the villa, YYYY-MM-DD; null until it is picked (PATCH /villas/:id/mew-states).                                                                                            |
-| `version`             | `number`                              | Counts the changes, from 1. Send it back as `If-Match` to refuse an overwrite.                                                                                                                      |
-| `createdAt`           | `string`                              | ISO 8601 instant, UTC.                                                                                                                                                                              |
-| `updatedAt`           | `string`                              | ISO 8601 instant, UTC.                                                                                                                                                                              |
-| `civilEngineer`       | `Party & { phone: string }`           | `{ id, name, phone }`.                                                                                                                                                                              |
-| `electricalEngineer`  | `(Party & { phone: string }) \| null` | `{ id, name, phone }`, or null.                                                                                                                                                                     |
-| `contractor`          | `(Party & { phone: string }) \| null` | `{ id, name, phone }`, or null.                                                                                                                                                                     |
-| `createdBy`           | `{ id: string; name: string }`        | `{ id, name }`.                                                                                                                                                                                     |
-| `phaseCount`          | `number`                              | How many active phases the progress is averaged over.                                                                                                                                               |
-| `phases`              | `VillaPhaseDto[]`                     | The active phases, in display order, each with the villa's progress in it and its latest change.                                                                                                    |
+| Field                       | Type                                  | Notes                                                                                                                                                                                                                               |
+| --------------------------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                        | `string`                              | uuid                                                                                                                                                                                                                                |
+| `villaNumber`               | `string`                              |                                                                                                                                                                                                                                     |
+| `ownerName`                 | `string \| null`                      |                                                                                                                                                                                                                                     |
+| `villaType`                 | `VillaTypeValue \| null`              | `ACICO_SYSTEM` or `CONVENTIONAL`, or null.                                                                                                                                                                                          |
+| `area`                      | `string`                              | The area's name, with its id beside it.                                                                                                                                                                                             |
+| `areaId`                    | `string`                              |                                                                                                                                                                                                                                     |
+| `block`                     | `string`                              |                                                                                                                                                                                                                                     |
+| `plot`                      | `string`                              |                                                                                                                                                                                                                                     |
+| `location`                  | `string`                              | "<area> . <block> . <plot>", as the list shows and sorts it.                                                                                                                                                                        |
+| `startDate`                 | `string \| null`                      | Calendar days, YYYY-MM-DD.                                                                                                                                                                                                          |
+| `targetDate`                | `string \| null`                      |                                                                                                                                                                                                                                     |
+| `budgetMinor`               | `number \| null`                      | The budget in minor units (an integer) with its ISO 4217 currency; both null when there is no budget.                                                                                                                               |
+| `currency`                  | `string \| null`                      |                                                                                                                                                                                                                                     |
+| `progress`                  | `number`                              | Overall progress, 0 to 100: the progress ratios of the active phases whose open work on the villa is done (100) added up, never more than 100 (0 when none is done). Derived on read, never stored.                                 |
+| `mewFollowUp`               | `VillaMarkDto \| null`                | Set only by a person (POST /villas/:id/mew-follow-up). null: not on the MEW follow-up list.                                                                                                                                         |
+| `mewInspection`             | `VillaMarkDto \| null`                | Set only by a person (POST /villas/:id/mew-inspection). null: not on the MEW inspection list.                                                                                                                                       |
+| `mewInspectionPassed`       | `VillaMarkDto \| null`                | Set only by a person (POST /villas/:id/mew-inspection-passed). null: has not passed the MEW inspection.                                                                                                                             |
+| `mewAcState`                | `MewStateValue`                       | Where the villa's file stands with MEW: NOT_SUBMITTED, RUNNING or APPROVED (PATCH /villas/:id/mew-states).                                                                                                                          |
+| `mewElecState`              | `MewStateValue`                       |                                                                                                                                                                                                                                     |
+| `mewInspectionDate`         | `string \| null`                      | The day MEW is to inspect the villa, YYYY-MM-DD; null until it is picked (PATCH /villas/:id/mew-states).                                                                                                                            |
+| `electricityConnectionDate` | `string \| null`                      | The day MEW connected the villa's electricity, YYYY-MM-DD; null until it is set (PATCH /villas/:id/mew-states, on the MEW inspection passed page). Cleared with the other MEW details when the villa leaves the MEW follow-up list. |
+| `version`                   | `number`                              | Counts the changes, from 1. Send it back as `If-Match` to refuse an overwrite.                                                                                                                                                      |
+| `createdAt`                 | `string`                              | ISO 8601 instant, UTC.                                                                                                                                                                                                              |
+| `updatedAt`                 | `string`                              | ISO 8601 instant, UTC.                                                                                                                                                                                                              |
+| `civilEngineer`             | `Party & { phone: string }`           | `{ id, name, phone }`.                                                                                                                                                                                                              |
+| `electricalEngineer`        | `(Party & { phone: string }) \| null` | `{ id, name, phone }`, or null.                                                                                                                                                                                                     |
+| `contractor`                | `(Party & { phone: string }) \| null` | `{ id, name, phone }`, or null.                                                                                                                                                                                                     |
+| `createdBy`                 | `{ id: string; name: string }`        | `{ id, name }`.                                                                                                                                                                                                                     |
+| `phaseCount`                | `number`                              | How many active phases the progress is averaged over.                                                                                                                                                                               |
+| `phases`                    | `VillaPhaseDto[]`                     | The active phases, in display order, each with the villa's progress in it and its latest change.                                                                                                                                    |
 
 #### `VillaMarkDto`
 
@@ -900,6 +902,7 @@ A villa as the list shows it (the `data` of one item):
   "mewAcState": "RUNNING",
   "mewElecState": "NOT_SUBMITTED",
   "mewInspectionDate": "2026-12-01",
+  "electricityConnectionDate": null,
   "version": 3,
   "createdAt": "2026-01-10T08:00:00.000Z",
   "updatedAt": "2026-03-01T09:30:00.000Z"
@@ -1713,6 +1716,251 @@ The villa cannot be changed after the work is made (`villaId` in a `PATCH` is re
 <!-- modules: small-works -->
 
 **Errors:** `CONTRACTOR_INACTIVE`, `CONTRACTOR_NOT_FOUND`, `IMPORT_DATA_CHANGED`, `NO_FILE_PROVIDED`, `SMALL_WORK_DATE_RANGE_INVALID`, `SMALL_WORK_NOT_FOUND`, `VILLA_NOT_FOUND`
+
+## Store
+
+The company store: wires, boxes and other materials, with the stock of each. The stock changes only by a movement: a receipt (`RECEIVE`), an issue to a villa or to a person (`ISSUE`), or a correction to a count (`ADJUST`). The store is company-wide; an issue to a villa is shown on the villa as store material, separate from the factory deliveries.
+
+- An item's name is unique, whatever its case. The stock never goes below zero: an issue of more than is left is refused with `STORE_STOCK_INSUFFICIENT`, whose message says how much is left.
+- Only an item's last movement can be taken back (`DELETE /store/movements/:id`); its stock goes back to what it was. `latest` marks it in the list.
+- An item whose stock has moved cannot be deleted; deactivate it (`active: false`). An inactive item cannot be moved and is left out of the options.
+- `low` is true for an active item with a minimum whose stock is at or below it. `GET /store/items` answers `{ data: StoreItemDto[], meta, summary: StoreSummaryDto }`; `summary` counts over every active item, whatever the filters. The sidebar count of low items is `GET /store/items?low=true&limit=1` and its `meta.total`.
+- The default sort of the items is `name`; the movements come newest first.
+- **Two stores, Mutlaa and Khitan** (`GET /store/warehouses` answers `{ data: StoreWarehouseDto[] }`). The items are one list; each item has its own stock in each store (`stocks`). Every movement is in a store (`warehouseId`) and its `balanceAfter` is that store's stock. A `TRANSFER` takes stock out of `warehouseId` into `toWarehouseId` in one step: it is two movements, one in each store, each naming the other store in `transfer`; taking either back takes both back. An item's minimum applies in each store: it is low in a store where its stock is at or below it (a store with none of it counts). The list's `warehouseId` picks the store `quantity`, `low`, the sort by quantity, `low=true` and the summary are about; without it they are about all the stores together (low in any store, out of stock in all).
+- `POST /store/import?warehouseId=` (`store:import`, Idempotency-Key required, `dryRun=true` only checks) loads items and stock from a spreadsheet into one store: a row names an item; one not in the list is added (it needs its category, and the factory of a wire); the `Quantity` is received into the store. The same file is loaded once per store. See [imports-exports.md](imports-exports.md) for the report.
+- A wire comes from one of the wire factories (`factoryId`); a box and anything else have none. The wire factories KWT Wires and Gulf Wires are there from the start; box factories are added with `POST /store/factories`. The factory is checked when an item is added and when its category or factory changes, so an item added before factories existed is edited without one. Changing an item to `BOX` or `OTHER` drops its factory. A factory that items come from is not deleted (`STORE_FACTORY_IN_USE`).
+
+#### `StoreItemDto`
+
+| Field            | Type                                   | Notes                                                                                                           |
+| ---------------- | -------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `id`             | `string`                               | uuid                                                                                                            |
+| `name`           | `string`                               | Up to 120 characters, unique whatever its case.                                                                 |
+| `category`       | `StoreCategoryValue`                   | `WIRE`, `BOX` or `OTHER`.                                                                                       |
+| `unit`           | `string`                               | Up to 20 characters (`m`, `pcs`, `roll`...).                                                                    |
+| `factory`        | `{ id: string; name: string } \| null` | Where a wire comes from; null for a box or anything else, or an item added before factories existed.            |
+| `quantity`       | `number`                               | The stock in the store the list asked for (`warehouseId`), or in all the stores together; two decimals at most. |
+| `minQuantity`    | `number \| null`                       | The minimum; at or below it the item is low. Null: no minimum.                                                  |
+| `low`            | `boolean`                              | Low in the store the list asked for, or in any store.                                                           |
+| `stocks`         | `StoreStockDto[]`                      | Its stock in every store, in the stores' order.                                                                 |
+| `active`         | `boolean`                              | False: kept for its history, no longer moved.                                                                   |
+| `notes`          | `string \| null`                       | Up to 1,000 characters.                                                                                         |
+| `lastMovementAt` | `string \| null`                       | ISO 8601 instant of the last movement; null when it never moved.                                                |
+| `version`        | `number`                               | Counts the changes, from 1. Send it back as `If-Match` to refuse an overwrite.                                  |
+| `createdAt`      | `string`                               | ISO 8601 instant, UTC.                                                                                          |
+| `updatedAt`      | `string`                               | ISO 8601 instant, UTC.                                                                                          |
+
+#### `StoreItemNameDto`
+
+| Field       | Type                          | Notes                                                               |
+| ----------- | ----------------------------- | ------------------------------------------------------------------- |
+| `id`        | `string`                      | uuid                                                                |
+| `name`      | `string`                      | Up to 120 characters, unique within its category whatever its case. |
+| `category`  | `StoreCategoryValue`          | `WIRE`, `BOX` or `OTHER`.                                           |
+| `factory`   | `{ id: string; name: string } | null`                                                               | A wire's factory (one of the wire factories); null for anything else. |
+| `unit`      | `string`                      | The unit an item added from it is counted in.                       |
+| `createdAt` | `string`                      | ISO 8601 instant, UTC.                                              |
+
+The items reference list, so adding an item picks it from the list (its name, category, factory and unit) instead of typing them: `GET /store/item-names` answers `{ data: StoreItemNameDto[] }`, by category and name. An item's name is still checked only for being unique; a name that leaves the list stays on the items named with it.
+
+**Add a name** `POST /store/item-names`
+
+<!-- body: createStoreItemNameSchema -->
+
+| Field       | Required | Type                   | Notes                                                                 |
+| ----------- | -------- | ---------------------- | --------------------------------------------------------------------- |
+| `name`      | Yes      | string, min 1, max 120 |                                                                       |
+| `category`  | Yes      | `WIRE`, `BOX`, `OTHER` |                                                                       |
+| `factoryId` | No       | uuid or `null`         | Needed for a wire: one of the wire factories. None for anything else. |
+| `unit`      | No       | string, min 1, max 20  | Default `Pcs`.                                                        |
+
+**Change an item of the list** `PATCH /store/item-names/:id` (`store:update`): the items already added from it keep what they were given.
+
+<!-- body: updateStoreItemNameSchema -->
+
+| Field       | Required | Type                   | Notes                                         |
+| ----------- | -------- | ---------------------- | --------------------------------------------- |
+| `name`      | No       | string, min 1, max 120 |                                               |
+| `category`  | No       | `WIRE`, `BOX`, `OTHER` | Moving to `BOX` or `OTHER` drops the factory. |
+| `factoryId` | No       | uuid or `null`         | Needed for a wire: one of the wire factories. |
+| `unit`      | No       | string, min 1, max 20  |                                               |
+
+#### `StoreWarehouseDto`
+
+| Field  | Type     | Notes                 |
+| ------ | -------- | --------------------- |
+| `id`   | `string` | uuid                  |
+| `name` | `string` | `Mutlaa` or `Khitan`. |
+
+#### `StoreStockDto`
+
+| Field       | Type                | Notes                                                  |
+| ----------- | ------------------- | ------------------------------------------------------ |
+| `warehouse` | `StoreWarehouseDto` | The store.                                             |
+| `quantity`  | `number`            | The item's stock there (0 when it has none).           |
+| `low`       | `boolean`           | Active, with a minimum, and this stock at or below it. |
+
+#### `StoreFactoryDto`
+
+| Field       | Type                   | Notes                                                              |
+| ----------- | ---------------------- | ------------------------------------------------------------------ |
+| `id`        | `string`               | uuid                                                               |
+| `name`      | `string`               | Up to 80 characters, unique within its category whatever its case. |
+| `category`  | `StoreFactoryCategory` | `WIRE` or `BOX`.                                                   |
+| `itemCount` | `number`               | How many items come from it; it is deleted only at 0.              |
+| `createdAt` | `string`               | ISO 8601 instant, UTC.                                             |
+
+`GET /store/factories` answers `{ data: StoreFactoryDto[] }`, wires first, then by name.
+
+**Add a factory** `POST /store/factories`
+
+<!-- body: createStoreFactorySchema -->
+
+| Field      | Required | Type                  | Notes |
+| ---------- | -------- | --------------------- | ----- |
+| `name`     | Yes      | string, min 1, max 80 |       |
+| `category` | Yes      | `WIRE`, `BOX`         |       |
+
+**Rename a factory** `PATCH /store/factories/:id` (`store:update`): its category stays.
+
+<!-- body: updateStoreFactorySchema -->
+
+| Field  | Required | Type                  | Notes                                          |
+| ------ | -------- | --------------------- | ---------------------------------------------- |
+| `name` | Yes      | string, min 1, max 80 | Unique within its category, whatever its case. |
+
+<!-- list: STORE_FACTORY_CATEGORIES -->
+
+`WIRE`, `BOX`
+
+#### `StoreSummaryDto`
+
+| Field       | Type     | Notes                                   |
+| ----------- | -------- | --------------------------------------- |
+| `itemCount` | `number` | Active items.                           |
+| `lowCount`  | `number` | Active items at or below their minimum. |
+| `outCount`  | `number` | Active items with no stock.             |
+
+#### `StoreMovementDto`
+
+| Field          | Type                                                                                                           | Notes                                                                                            |
+| -------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `id`           | `string`                                                                                                       | uuid                                                                                             |
+| `item`         | `{ id: string; name: string; unit: string; category: StoreCategoryValue; factory: { id: string; name: string } | null }`                                                                                          | The item moved, with a wire's factory. |
+| `warehouse`    | `StoreWarehouseDto`                                                                                            | The store whose stock it changed.                                                                |
+| `kind`         | `StoreMovementKindValue`                                                                                       | `RECEIVE`, `ISSUE`, `ADJUST` or `TRANSFER`.                                                      |
+| `change`       | `number`                                                                                                       | Signed: more than zero came in, less than zero went out.                                         |
+| `quantity`     | `number`                                                                                                       | The size of the change, never negative.                                                          |
+| `balanceAfter` | `number`                                                                                                       | The store's stock right after it.                                                                |
+| `transfer`     | `{ id: string; warehouse: StoreWarehouseDto } \| null`                                                         | For a transfer, the other store; null otherwise.                                                 |
+| `villa`        | `{ id: string; villaNumber: string } \| null`                                                                  | The villa an issue went to; null otherwise, or when the villa was deleted.                       |
+| `party`        | `string \| null`                                                                                               | The supplier of a receipt, or the person an issue went to.                                       |
+| `reference`    | `string \| null`                                                                                               | An invoice or delivery note number, up to 60 characters.                                         |
+| `note`         | `string \| null`                                                                                               | Up to 1,000 characters.                                                                          |
+| `movedOn`      | `string`                                                                                                       | YYYY-MM-DD, the day it happened.                                                                 |
+| `createdBy`    | `{ id: string; name: string } \| null`                                                                         | Who recorded it; null for a user who has since been deleted.                                     |
+| `createdAt`    | `string`                                                                                                       | ISO 8601 instant, UTC, when it was recorded.                                                     |
+| `latest`       | `boolean`                                                                                                      | The item's last movement in its store (for a transfer, in both): the one that can be taken back. |
+
+**Categories**
+
+<!-- list: STORE_CATEGORIES -->
+
+`WIRE`, `BOX`, `OTHER`
+
+**Movement kinds**
+
+<!-- list: STORE_MOVEMENT_KINDS -->
+
+`RECEIVE`, `ISSUE`, `ADJUST`, `TRANSFER`
+
+**List the items** `GET /store/items`
+
+<!-- query: listStoreItemsQuerySchema -->
+
+| Parameter     | Type                                            | Notes                                                                                    |
+| ------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `page`        | integer, 1 or more (default 1)                  |                                                                                          |
+| `limit`       | integer, 1 to 1,000 (default 20)                |                                                                                          |
+| `warehouseId` | uuid                                            | The store `quantity`, `low`, the sort by quantity, `low=true` and the summary are about. |
+| `sort`        | `field`, `field:asc` or `field:desc`: see Sorts |                                                                                          |
+| `search`      | text, up to 100 characters                      | Matches the name or the notes.                                                           |
+| `category`    | `WIRE`, `BOX`, `OTHER`                          |                                                                                          |
+| `factoryId`   | uuid                                            | The items of this factory.                                                               |
+| `low`         | `true` or `false`                               | `true`: only the active items at or below their minimum.                                 |
+| `active`      | `true` or `false`                               | Only the active, or only the inactive, items. Missing: all.                              |
+
+**Sorts**
+
+<!-- list: STORE_ITEM_SORT_FIELDS -->
+
+`name`, `category`, `quantity`, `createdAt`
+
+**Add an item** `POST /store/items`
+
+<!-- body: createStoreItemSchema -->
+
+| Field                | Required | Type                                          | Notes                                                                          |
+| -------------------- | -------- | --------------------------------------------- | ------------------------------------------------------------------------------ |
+| `name`               | Yes      | string, min 1, max 120                        | Unique whatever its case.                                                      |
+| `category`           | Yes      | `WIRE`, `BOX`, `OTHER`                        |                                                                                |
+| `unit`               | Yes      | string, min 1, max 20                         |                                                                                |
+| `minQuantity`        | No       | number, 0 or more, two decimals, or `null`    |                                                                                |
+| `factoryId`          | No       | uuid or `null`                                | Needed for a wire: one of the wire factories. None for a box or anything else. |
+| `notes`              | No       | text, up to 1,000 characters, or `null`/empty |                                                                                |
+| `openingQuantity`    | No       | number, 0 or more, two decimals               | The stock already there, recorded as a first receipt.                          |
+| `openingWarehouseId` | No       | uuid                                          | The store the opening stock is in; needed with an `openingQuantity` above 0.   |
+
+**Change an item** `PATCH /store/items/:id` (never its stock: that is a movement)
+
+<!-- body: updateStoreItemSchema -->
+
+| Field         | Required | Type                                          | Notes                                                                          |
+| ------------- | -------- | --------------------------------------------- | ------------------------------------------------------------------------------ |
+| `name`        | No       | string, min 1, max 120                        |                                                                                |
+| `category`    | No       | `WIRE`, `BOX`, `OTHER`                        |                                                                                |
+| `unit`        | No       | string, min 1, max 20                         |                                                                                |
+| `minQuantity` | No       | number, 0 or more, two decimals, or `null`    |                                                                                |
+| `factoryId`   | No       | uuid or `null`                                | Needed for a wire: one of the wire factories. None for a box or anything else. |
+| `notes`       | No       | text, up to 1,000 characters, or `null`/empty |                                                                                |
+| `active`      | No       | boolean                                       | `false` deactivates.                                                           |
+
+**List the movements** `GET /store/movements`
+
+<!-- query: listStoreMovementsQuerySchema -->
+
+| Parameter     | Type                                     | Notes                                                                          |
+| ------------- | ---------------------------------------- | ------------------------------------------------------------------------------ |
+| `page`        | integer, 1 or more (default 1)           |                                                                                |
+| `limit`       | integer, 1 to 1,000 (default 20)         |                                                                                |
+| `warehouseId` | uuid                                     | The movements of this store.                                                   |
+| `itemId`      | uuid                                     |                                                                                |
+| `villaId`     | uuid                                     | The issues to this villa.                                                      |
+| `kind`        | `RECEIVE`, `ISSUE`, `ADJUST`, `TRANSFER` |                                                                                |
+| `from`        | date `YYYY-MM-DD`                        | Moved on or after this day.                                                    |
+| `to`          | date `YYYY-MM-DD`                        | Moved on or before this day.                                                   |
+| `search`      | text, up to 100 characters               | Matches the item name, the villa number, the party, the reference or the note. |
+
+**Move stock** `POST /store/movements` answers `201 { data: StoreMovementDto }`
+
+<!-- body: createStoreMovementSchema -->
+
+| Field           | Required | Type                                          | Notes                                                                                     |
+| --------------- | -------- | --------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `itemId`        | Yes      | uuid                                          | An active item.                                                                           |
+| `warehouseId`   | Yes      | uuid                                          | The store it happens in (for a transfer, the store it leaves).                            |
+| `toWarehouseId` | No       | uuid or `null`                                | Only for a `TRANSFER`, and needed for one: the other store.                               |
+| `kind`          | Yes      | `RECEIVE`, `ISSUE`, `ADJUST`, `TRANSFER`      |                                                                                           |
+| `quantity`      | Yes      | number, two decimals                          | `RECEIVE`, `ISSUE`, `TRANSFER`: how much, more than zero. `ADJUST`: the count, 0 or more. |
+| `villaId`       | No       | uuid or `null`                                | Only for an `ISSUE`. An issue needs `villaId` or `party`.                                 |
+| `party`         | No       | text, up to 120 characters, or `null`/empty   | The supplier, or who received it.                                                         |
+| `reference`     | No       | text, up to 60 characters, or `null`/empty    |                                                                                           |
+| `note`          | No       | text, up to 1,000 characters, or `null`/empty |                                                                                           |
+| `movedOn`       | No       | date `YYYY-MM-DD`                             | Default today, in `APP_TIMEZONE`.                                                         |
+
+<!-- modules: store -->
+
+**Errors:** `NO_FILE_PROVIDED`, `STORE_ADJUST_NO_CHANGE`, `STORE_FACTORY_IN_USE`, `STORE_FACTORY_NAME_TAKEN`, `STORE_FACTORY_NOT_FOUND`, `STORE_FACTORY_REQUIRED`, `STORE_FACTORY_WRONG_CATEGORY`, `STORE_ITEM_HAS_MOVEMENTS`, `STORE_ITEM_INACTIVE`, `STORE_ITEM_NAME_TAKEN`, `STORE_ITEM_NOT_FOUND`, `STORE_LIST_NAME_NOT_FOUND`, `STORE_LIST_NAME_TAKEN`, `STORE_MOVEMENT_NOT_FOUND`, `STORE_MOVEMENT_NOT_LATEST`, `STORE_STOCK_INSUFFICIENT`, `STORE_WAREHOUSE_NOT_FOUND`, `VILLA_NOT_FOUND`
 
 ## Notifications
 

@@ -16,4 +16,8 @@ export type MewStateValue = (typeof MEW_STATES)[number];
 
 // Where delivered material comes from (switchgear or cable factories).
 export const FACTORY_TYPES = ["SWITCHGEAR", "CABLE"] as const;
+export const STORE_CATEGORIES = ["WIRE", "BOX", "OTHER"] as const;
+export type StoreCategoryValue = (typeof STORE_CATEGORIES)[number];
+export const STORE_MOVEMENT_KINDS = ["RECEIVE", "ISSUE", "ADJUST", "TRANSFER"] as const;
+export type StoreMovementKindValue = (typeof STORE_MOVEMENT_KINDS)[number];
 export type FactoryTypeValue = (typeof FACTORY_TYPES)[number];

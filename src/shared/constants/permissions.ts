@@ -93,6 +93,11 @@ export const PERMISSIONS = {
   OWNER_NOTES_CREATE: "owner-notes:create",
   OWNER_NOTES_UPDATE: "owner-notes:update",
   OWNER_NOTES_DELETE: "owner-notes:delete",
+  STORE_READ: "store:read",
+  STORE_CREATE: "store:create",
+  STORE_UPDATE: "store:update",
+  STORE_DELETE: "store:delete",
+  STORE_IMPORT: "store:import",
   // Department overhead: the employees the department pays and their monthly salaries. Kept apart from every other
   // permission because salaries are sensitive.
   OVERHEAD_READ: "overhead:read",

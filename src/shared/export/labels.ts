@@ -56,6 +56,19 @@ export const SITE_REPORT_TYPE_LABELS = {
   QUALITY: "Quality",
 } as const;
 
+export const STORE_CATEGORY_LABELS = {
+  WIRE: "Wire",
+  BOX: "Box",
+  OTHER: "Other",
+} as const;
+
+export const STORE_MOVEMENT_KIND_LABELS = {
+  RECEIVE: "Receive",
+  ISSUE: "Issue",
+  ADJUST: "Count",
+  TRANSFER: "Transfer",
+} as const;
+
 export const SUMMARY_LABELS = {
   contractor: "Contractor",
   phone: "Phone",
@@ -98,6 +111,14 @@ export const FILTER_LABELS: Record<string, string> = {
   mewInspectionPassed: "MEW inspection passed",
   villaType: "Villa type",
   search: "Search",
+  owed: "Owed only",
+  category: "Category",
+  factoryId: "Factory ID",
+  low: "Low stock only",
+  active: "Active",
+  itemId: "Item ID",
+  warehouseId: "Store ID",
+  kind: "Movement",
   sort: "Sort",
   actorId: "Actor ID",
   action: "Action",
@@ -129,6 +150,19 @@ export const EXPORT_NAMES = {
   smallWorks: { title: "Daily Small Works", sheet: "Daily Small Works", file: "small-works" },
   siteReports: { title: "Site Reports", sheet: "Site Reports", file: "site-reports" },
   dailyLabour: { title: "Daily Labour", sheet: "Daily Labour", file: "daily-labour" },
+  // The villas export filtered to the villas that passed the MEW inspection (mewInspectionPassed=true).
+  mewInspectionPassed: {
+    title: "MEW Inspection Passed",
+    sheet: "MEW Inspection Passed",
+    file: "mew-inspection-passed",
+  },
+  monthlyPayments: { title: "Monthly Payments", sheet: "Monthly Payments", file: "monthly-payments" },
+  // The villas export filtered to the MEW follow-up list (mewFollowUp=true).
+  mewFollowUp: { title: "MEW Follow Up", sheet: "MEW Follow Up", file: "mew-follow-up" },
+  // The villas export filtered to the MEW inspection list (mewInspection=true, not passed).
+  mewInspection: { title: "MEW Inspection", sheet: "MEW Inspection", file: "mew-inspection" },
+  storeItems: { title: "Store Stock", sheet: "Store Stock", file: "store-stock" },
+  storeMovements: { title: "Store Movements", sheet: "Store Movements", file: "store-movements" },
 } as const;
 
 export const COLUMN_TITLES = {
@@ -147,6 +181,26 @@ export const COLUMN_TITLES = {
   currency: "Currency",
   progress: "Progress",
   createdAt: "Created (UTC)",
+  mewAcState: "MEW AC",
+  mewElecState: "MEW Electricity",
+  mewInspectionDate: "Inspection Date",
+  mewPassedAt: "Passed On (UTC)",
+  mewPassedBy: "Passed By",
+  mewStage: "Stage",
+  mewFollowUpSince: "On The List Since (UTC)",
+  mewFollowUpBy: "Added By",
+  mewInspectionDue: "Inspection Due",
+  mewReport: "Inspection Report",
+  mewReportUploadedAt: "Report Uploaded (UTC)",
+  electricityConnectionDate: "Electricity Connection Date",
+  progressNow: "Progress Now",
+  lastUpdate: "Last Update (UTC)",
+  paidProgress: "Paid Progress",
+  lastPaymentDate: "Last Payment (UTC)",
+  lastPaymentAmount: "Last Payment Amount",
+  unpaidProgress: "Unpaid Progress",
+  workOrderValue: "Work Order Value",
+  owedNow: "Owed Now",
   name: "Name",
   phone: "Phone",
   email: "Email",
@@ -167,6 +221,11 @@ export const COLUMN_TITLES = {
   priority: "Priority",
   endDate: "End Date",
   overdue: "Overdue",
+  overdueDays: "Overdue Days",
+  createdBy: "Created By",
+  updatedAt: "Updated (UTC)",
+  deadline: "Deadline (UTC)",
+  dueStatus: "Due Status",
   reportDate: "Report Date",
   weather: "Weather",
   workersCount: "Workers",
@@ -180,4 +239,21 @@ export const COLUMN_TITLES = {
   labourDate: "Labour Date",
   labourCount: "Labour Count",
   notes: "Notes",
+  item: "Item",
+  category: "Category",
+  factory: "Factory",
+  unit: "Unit",
+  stock: "Stock",
+  minimumStock: "Minimum Stock",
+  stockStatus: "Stock Status",
+  active: "Active",
+  lastMovement: "Last Movement (UTC)",
+  movementDate: "Movement Date",
+  movement: "Movement",
+  change: "Change",
+  quantity: "Quantity",
+  stockAfter: "Stock After",
+  store: "Store",
+  party: "Supplier Or Receiver",
+  reference: "Reference",
 } as const;

@@ -11,7 +11,7 @@ import {
 import { EXPORT_MAX_ROWS } from "../../src/shared/export/types.js";
 import { code, doc, tables } from "./source.js";
 
-// docs/imports-exports.md lists, for each of the twelve exports, the file it makes and the columns of its header, and for each of
+// docs/imports-exports.md lists, for each of the thirteen exports, the file it makes and the columns of its header, and for each of
 // the seven imports the columns of its template, which are required, and the limits. The files are made by the real code over
 // empty data and read back.
 
@@ -30,7 +30,7 @@ describe("docs/imports-exports.md", async () => {
   const exported = await exportFiles();
   const imported = await templates();
 
-  it("lists the twelve exports with their file, their sheet and their columns, in order", () => {
+  it("lists the thirteen exports with their file, their sheet and their columns, in order", () => {
     const rows = new Map<string, string[]>();
     for (const { table } of tables(doc("imports-exports.md"))) {
       if (table.header[0] !== "Route") continue;

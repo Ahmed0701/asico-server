@@ -211,6 +211,10 @@ describe("GET /open-works/export: the file", () => {
       "End Date",
       "Location",
       "Overdue",
+      "Overdue Days",
+      "Created By",
+      "Created (UTC)",
+      "Updated (UTC)",
     ]);
     expect(sheet.name).toBe("Open Works");
   });

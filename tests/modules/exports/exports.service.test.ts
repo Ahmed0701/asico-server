@@ -346,6 +346,309 @@ describe("reading the list", () => {
     );
   });
 
+  it("writes the MEW Inspection Passed columns when filtered to the passed villas, with the electricity connection day", async () => {
+    const s = setup({ total: 1 });
+    s.villas.list.mockImplementation(async () => ({
+      items: [
+        villa(1, {
+          location: "New Cairo, Block B1, Plot 007",
+          mewAcState: "APPROVED",
+          mewElecState: "RUNNING",
+          mewInspectionDate: "2026-11-20",
+          mewInspectionPassed: { at: "2026-11-22T09:30:00.000Z", by: { id: "u1", name: "Mona Adel" } },
+          electricityConnectionDate: "2026-12-15",
+        }),
+      ],
+      meta: { page: 1, limit: 1000, total: 1, totalPages: 1 },
+    }));
+
+    const file = await s.service.villasExport(
+      parse(listVillasQuerySchema, { mewInspectionPassed: "true" }),
+      actor,
+      ctx,
+    );
+    await file.write(new PassThrough());
+
+    const [written] = s.xlsx.seen;
+    expect(written?.document.columns.map((column) => column.title)).toEqual([
+      "Villa Number",
+      "Owner Name",
+      "Location",
+      "MEW AC",
+      "MEW Electricity",
+      "Inspection Date",
+      "Passed On (UTC)",
+      "Passed By",
+      "Electricity Connection Date",
+    ]);
+    expect(written?.rows[0]).toEqual({
+      villaNumber: "P-001",
+      ownerName: "Khaled Mansour",
+      location: "New Cairo, Block B1, Plot 007",
+      mewAcState: "Approved",
+      mewElecState: "Running",
+      mewInspectionDate: new Date("2026-11-20"),
+      mewPassedAt: new Date("2026-11-22T09:30:00.000Z"),
+      mewPassedBy: "Mona Adel",
+      electricityConnectionDate: new Date("2026-12-15"),
+    });
+    expect(file.filename).toBe("elecico-mew-inspection-passed-2026-10-12.xlsx");
+  });
+
+  it("answers only the column titles for describe=columns: nothing is read, audited or written", async () => {
+    const s = setup();
+
+    const xlsx = await s.service.villasExport(
+      { ...parse(listVillasQuerySchema), describe: true },
+      actor,
+      ctx,
+    );
+    const pdf = await s.service.villasExport(
+      { ...parse(listVillasQuerySchema, {}, "pdf"), describe: true },
+      actor,
+      ctx,
+    );
+
+    expect(xlsx.columns).toContain("Currency");
+    expect(xlsx.columns?.[0]).toBe("Villa Number");
+    expect(pdf.columns).not.toContain("Currency");
+    expect(s.villas.list).not.toHaveBeenCalled();
+    expect(audit.record).not.toHaveBeenCalled();
+    expect(s.xlsx.write).not.toHaveBeenCalled();
+  });
+
+  it("writes only the chosen columns, in the file's own order, and records them in the audit entry", async () => {
+    const s = setup({ total: 1 });
+
+    const file = await s.service.villasExport(
+      { ...parse(listVillasQuerySchema), columns: ["Progress", "Villa Number"] },
+      actor,
+      ctx,
+    );
+    await file.write(new PassThrough());
+
+    expect(s.xlsx.seen[0]?.document.columns.map((column) => column.title)).toEqual([
+      "Villa Number",
+      "Progress",
+    ]);
+    expect(vi.mocked(audit.record).mock.calls[0]?.[1]).toMatchObject({
+      after: { columns: ["Villa Number", "Progress"] },
+    });
+  });
+
+  it("refuses a column the file does not have with 400 EXPORT_COLUMNS_UNKNOWN, naming it, before anything is read", async () => {
+    const s = setup();
+
+    const err = await s.service
+      .villasExport({ ...parse(listVillasQuerySchema), columns: ["Villa Number", "Colour"] }, actor, ctxAr)
+      .catch((e: unknown) => e);
+
+    expect(err).toMatchObject({
+      statusCode: 400,
+      code: "EXPORT_COLUMNS_UNKNOWN",
+      message: "لا يوجد عمود بهذا العنوان في هذا التصدير",
+      details: [{ path: "columns", message: "Colour" }],
+    });
+    expect(s.villas.list).not.toHaveBeenCalled();
+    expect(audit.record).not.toHaveBeenCalled();
+  });
+
+  it("writes the Monthly Payments page: every villa of the filters, its last payment and what is owed, with the totals", async () => {
+    const list = vi.fn(async () => ({
+      items: [
+        {
+          villa: { id: "v1", villaNumber: "V-101", location: "Sabah, Block 1, Plot 2" },
+          contractor: { id: "c1", name: "Nile Builders" },
+          currentProgress: 62.5,
+          lastUpdatedAt: "2026-11-20T08:00:00.000Z",
+          lastPayment: {
+            id: "p1",
+            ratio: 40,
+            amountMinor: 1_500_000,
+            workOrderMinor: 10_000_000,
+            paidAt: "2026-10-01T09:00:00.000Z",
+            contractor: null,
+            paidBy: null,
+            manual: false,
+            note: null,
+          },
+          paidProgress: 40,
+          unpaidProgress: 22.5,
+          workOrderMinor: 10_000_000,
+          dueMinor: 2_250_000,
+        },
+      ],
+      meta: { page: 1, limit: 1000, total: 1, totalPages: 1 },
+      summary: {
+        villaCount: 1,
+        owedCount: 1,
+        totalDueMinor: 2_250_000,
+        missingWorkOrderCount: 0,
+        contractors: [],
+      },
+    }));
+    const xlsx = recordingWriter();
+    const service = new ExportsService({
+      monthlyProgress: { list } as never,
+      writers: { xlsx: xlsx.write, pdf: xlsx.write },
+      now: () => NOW,
+    });
+
+    const file = await service.monthlyPaymentsExport(
+      { format: "xlsx", query: { page: 1, limit: 1000, owed: true } as never },
+      actor,
+      ctx,
+    );
+    await file.write(new PassThrough());
+
+    expect(list).toHaveBeenCalledWith(expect.objectContaining({ owed: true, page: 1 }));
+    expect(file.filename).toBe("elecico-monthly-payments-2026-10-12.xlsx");
+    const [written] = xlsx.seen;
+    expect(written?.document.columns.map((column) => column.title)).toEqual([
+      "Villa Number",
+      "Location",
+      "Contractor",
+      "Progress Now",
+      "Last Update (UTC)",
+      "Paid Progress",
+      "Last Payment (UTC)",
+      "Last Payment Amount",
+      "Unpaid Progress",
+      "Work Order Value",
+      "Owed Now",
+    ]);
+    expect(written?.rows[0]).toMatchObject({
+      villaNumber: "V-101",
+      contractor: "Nile Builders",
+      progressNow: "62.5%",
+      lastPaymentAmount: 1500,
+      workOrderValue: 10000,
+      owedNow: 2250,
+    });
+    expect(written?.document.summary).toEqual([
+      ["Villas", "1"],
+      ["Villas owed money", "1"],
+      ["Owed now, all villas", "2250.000 KWD"],
+      ["Owed but no Work Order Value", "0"],
+    ]);
+    expect(written?.document.filters).toEqual(["Owed only: Yes"]);
+  });
+
+  it("writes the MEW Inspection columns when filtered to the inspection list, with each villa's report", async () => {
+    const villas = {
+      list: vi.fn(async () => ({
+        items: [
+          villa(1, {
+            location: "New Cairo, Block B1, Plot 007",
+            mewInspection: { at: "2026-10-01T08:00:00.000Z", by: { id: "u1", name: "Mona Adel" } },
+            mewAcState: "APPROVED",
+            mewElecState: "APPROVED",
+            mewInspectionDate: "2026-10-15",
+          }),
+          villa(2, { location: "Sabah", mewInspection: null, mewInspectionDate: null }),
+        ],
+        meta: { page: 1, limit: 1000, total: 2, totalPages: 1 },
+      })),
+    };
+    const ofVillas = vi.fn(async () => [
+      {
+        villaId: "p1",
+        name: "report-p1.pdf",
+        size: 10,
+        uploadedBy: null,
+        uploadedAt: "2026-10-16T10:00:00.000Z",
+      },
+    ]);
+    const xlsx = recordingWriter();
+    const service = new ExportsService({
+      villas: villas as never,
+      mewReports: { ofVillas },
+      writers: { xlsx: xlsx.write, pdf: xlsx.write },
+      now: () => NOW,
+    });
+
+    const file = await service.villasExport(
+      parse(listVillasQuerySchema, { mewInspection: "true", mewInspectionPassed: "false" }),
+      actor,
+      ctx,
+    );
+    await file.write(new PassThrough());
+
+    expect(file.filename).toBe("elecico-mew-inspection-2026-10-12.xlsx");
+    expect(ofVillas).toHaveBeenCalledWith(["p1", "p2"]);
+    const [written] = xlsx.seen;
+    expect(written?.document.columns.map((column) => column.title)).toEqual([
+      "Villa Number",
+      "Owner Name",
+      "Location",
+      "Contractor",
+      "MEW AC",
+      "MEW Electricity",
+      "Inspection Date",
+      "Inspection Due",
+      "Inspection Report",
+      "Report Uploaded (UTC)",
+      "On The List Since (UTC)",
+      "Added By",
+    ]);
+    expect(written?.rows[0]).toMatchObject({
+      mewInspectionDue: "In 3 days",
+      mewReport: "report-p1.pdf",
+      mewReportUploadedAt: new Date("2026-10-16T10:00:00.000Z"),
+      mewInspectionBy: "Mona Adel",
+    });
+    expect(written?.rows[1]).toMatchObject({ mewInspectionDue: "Not scheduled", mewReport: "" });
+  });
+
+  it("writes the MEW Follow Up columns when filtered to the follow-up list, with the stage of each villa", async () => {
+    const s = setup({ total: 1 });
+    const mark = { at: "2026-11-01T08:00:00.000Z", by: { id: "u1", name: "Mona Adel" } };
+    s.villas.list.mockImplementation(async () => ({
+      items: [
+        villa(1, {
+          location: "New Cairo, Block B1, Plot 007",
+          mewFollowUp: mark,
+          mewInspection: null,
+          mewAcState: "APPROVED",
+          mewElecState: "APPROVED",
+          mewInspectionDate: "2026-11-20",
+        }),
+      ],
+      meta: { page: 1, limit: 1000, total: 1, totalPages: 1 },
+    }));
+
+    const file = await s.service.villasExport(
+      parse(listVillasQuerySchema, { mewFollowUp: "true", mewInspectionPassed: "false" }),
+      actor,
+      ctx,
+    );
+    await file.write(new PassThrough());
+
+    expect(file.filename).toBe("elecico-mew-follow-up-2026-10-12.xlsx");
+    const [written] = s.xlsx.seen;
+    expect(written?.document.columns.map((column) => column.title)).toEqual([
+      "Villa Number",
+      "Owner Name",
+      "Location",
+      "Contractor",
+      "Progress",
+      "MEW AC",
+      "MEW Electricity",
+      "Inspection Date",
+      "Stage",
+      "On The List Since (UTC)",
+      "Added By",
+    ]);
+    expect(written?.rows[0]).toMatchObject({
+      contractor: "Nile Builders",
+      progress: "62.5%",
+      mewAcState: "Approved",
+      mewStage: "Ready for inspection",
+      mewFollowUpSince: new Date("2026-11-01T08:00:00.000Z"),
+      mewFollowUpBy: "Mona Adel",
+    });
+  });
+
   it("passes the list the filters it was given, with page and the biggest page size", async () => {
     const s = setup();
 

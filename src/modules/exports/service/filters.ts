@@ -5,6 +5,8 @@ import {
   PRIORITY_LABELS,
   SITE_REPORT_TYPE_LABELS,
   SMALL_WORK_STATUS_LABELS,
+  STORE_CATEGORY_LABELS,
+  STORE_MOVEMENT_KIND_LABELS,
   WEATHER_LABELS,
   WORK_STATUS_LABELS,
 } from "../../../shared/export/labels.js";
@@ -18,6 +20,8 @@ const VALUE_LABELS: Readonly<Record<string, Readonly<Record<string, string>>>> =
   priority: PRIORITY_LABELS,
   weather: WEATHER_LABELS,
   type: SITE_REPORT_TYPE_LABELS,
+  category: STORE_CATEGORY_LABELS,
+  kind: STORE_MOVEMENT_KIND_LABELS,
 };
 
 function labelOf(key: string, value: unknown): string | undefined {

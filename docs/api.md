@@ -49,7 +49,7 @@ All paths are under `/api/v1`. A test (`tests/docs/routes.docs.test.ts`) reads t
 | `GET`    | `/users/:id`                | `users:read`         | —               | —        | One user                                                                                                                     |
 | `POST`   | `/users`                    | `users:create`       | optional        | —        | Create an EMPLOYEE; granting `permissions` in the same request needs `permissions:assign` too                                |
 | `PATCH`  | `/users/:id`                | `users:update`       | —               | optional | Change a user's name or email                                                                                                |
-| `PATCH`  | `/users/:id/role`           | `users:update`       | —               | optional | Make a user an ADMIN or an EMPLOYEE (an engineer), by an ADMIN only; never yourself                                                            |
+| `PATCH`  | `/users/:id/role`           | `users:update`       | —               | optional | Make a user an ADMIN or an EMPLOYEE (an engineer), by an ADMIN only; never yourself                                          |
 | `POST`   | `/users/:id/reset-password` | `users:update`       | optional        | —        | Email a user a reset link and sign out all their sessions                                                                    |
 | `PATCH`  | `/users/:id/activate`       | `users:deactivate`   | —               | optional | Re-activate a user                                                                                                           |
 | `PATCH`  | `/users/:id/deactivate`     | `users:deactivate`   | —               | optional | Deactivate a user and revoke their sessions (not an ADMIN, not yourself)                                                     |
@@ -60,28 +60,28 @@ All paths are under `/api/v1`. A test (`tests/docs/routes.docs.test.ts`) reads t
 
 ### Civil engineers
 
-| Method   | Path                       | Access                   | Idempotency-Key | If-Match | Purpose                                           |
-| -------- | -------------------------- | ------------------------ | --------------- | -------- | ------------------------------------------------- |
-| `GET`    | `/civil-engineers`         | `civil-engineers:read`   | —               | —        | List civil engineers (page, filters, sort)        |
-| `GET`    | `/civil-engineers/options` | `civil-engineers:read`   | —               | —        | Id and name of every civil engineer, for a picker |
-| `GET`    | `/civil-engineers/:id`     | `civil-engineers:read`   | —               | —        | One civil engineer                                |
-| `POST`   | `/civil-engineers`         | `civil-engineers:create` | optional        | —        | Create a civil engineer                           |
-| `PATCH`  | `/civil-engineers/:id`     | `civil-engineers:update` | —               | optional | Change a civil engineer                           |
-| `DELETE` | `/civil-engineers/:id`     | `civil-engineers:delete` | —               | optional | Delete a civil engineer                           |
-| `POST`   | `/civil-engineers/:id/transfer-villas` | `villas:update` | —   | —        | Move every villa of the engineer to another one   |
+| Method   | Path                                   | Access                   | Idempotency-Key | If-Match | Purpose                                           |
+| -------- | -------------------------------------- | ------------------------ | --------------- | -------- | ------------------------------------------------- |
+| `GET`    | `/civil-engineers`                     | `civil-engineers:read`   | —               | —        | List civil engineers (page, filters, sort)        |
+| `GET`    | `/civil-engineers/options`             | `civil-engineers:read`   | —               | —        | Id and name of every civil engineer, for a picker |
+| `GET`    | `/civil-engineers/:id`                 | `civil-engineers:read`   | —               | —        | One civil engineer                                |
+| `POST`   | `/civil-engineers`                     | `civil-engineers:create` | optional        | —        | Create a civil engineer                           |
+| `PATCH`  | `/civil-engineers/:id`                 | `civil-engineers:update` | —               | optional | Change a civil engineer                           |
+| `DELETE` | `/civil-engineers/:id`                 | `civil-engineers:delete` | —               | optional | Delete a civil engineer                           |
+| `POST`   | `/civil-engineers/:id/transfer-villas` | `villas:update`          | —               | —        | Move every villa of the engineer to another one   |
 
 ### Electrical engineers
 
-| Method   | Path                                 | Access                        | Idempotency-Key | If-Match | Purpose                                                                             |
-| -------- | ------------------------------------ | ----------------------------- | --------------- | -------- | ----------------------------------------------------------------------------------- |
-| `GET`    | `/electrical-engineers`              | `electrical-engineers:read`   | —               | —        | List electrical engineers (page, filters, sort)                                     |
-| `GET`    | `/electrical-engineers/options`      | `electrical-engineers:read`   | —               | —        | Id and name of every electrical engineer, for a picker                              |
-| `GET`    | `/electrical-engineers/user-options` | `electrical-engineers:update` | —               | —        | The users an engineer can be linked to (not ADMINs), with the engineer each has now |
-| `GET`    | `/electrical-engineers/:id`          | `electrical-engineers:read`   | —               | —        | One electrical engineer                                                             |
-| `POST`   | `/electrical-engineers`              | `electrical-engineers:create` | optional        | —        | Create an electrical engineer                                                       |
-| `PATCH`  | `/electrical-engineers/:id`          | `electrical-engineers:update` | —               | optional | Change an electrical engineer                                                       |
-| `DELETE` | `/electrical-engineers/:id`          | `electrical-engineers:delete` | —               | optional | Delete an electrical engineer                                                       |
-| `POST`   | `/electrical-engineers/:id/transfer-villas` | `villas:update`  | —               | —        | Move every villa of the engineer to another one (not by an engineer's own account) |
+| Method   | Path                                        | Access                        | Idempotency-Key | If-Match | Purpose                                                                             |
+| -------- | ------------------------------------------- | ----------------------------- | --------------- | -------- | ----------------------------------------------------------------------------------- |
+| `GET`    | `/electrical-engineers`                     | `electrical-engineers:read`   | —               | —        | List electrical engineers (page, filters, sort)                                     |
+| `GET`    | `/electrical-engineers/options`             | `electrical-engineers:read`   | —               | —        | Id and name of every electrical engineer, for a picker                              |
+| `GET`    | `/electrical-engineers/user-options`        | `electrical-engineers:update` | —               | —        | The users an engineer can be linked to (not ADMINs), with the engineer each has now |
+| `GET`    | `/electrical-engineers/:id`                 | `electrical-engineers:read`   | —               | —        | One electrical engineer                                                             |
+| `POST`   | `/electrical-engineers`                     | `electrical-engineers:create` | optional        | —        | Create an electrical engineer                                                       |
+| `PATCH`  | `/electrical-engineers/:id`                 | `electrical-engineers:update` | —               | optional | Change an electrical engineer                                                       |
+| `DELETE` | `/electrical-engineers/:id`                 | `electrical-engineers:delete` | —               | optional | Delete an electrical engineer                                                       |
+| `POST`   | `/electrical-engineers/:id/transfer-villas` | `villas:update`               | —               | —        | Move every villa of the engineer to another one (not by an engineer's own account)  |
 
 ### Electrical phases
 
@@ -108,34 +108,56 @@ All paths are under `/api/v1`. A test (`tests/docs/routes.docs.test.ts`) reads t
 
 ### Maintenance
 
-| Method   | Path                          | Access                    | Idempotency-Key | If-Match | Purpose                                                                                                                     |
-| -------- | ----------------------------- | ------------------------- | --------------- | -------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `GET`    | `/maintenance`                | `maintenance:read`        | —               | —        | List the maintenance villas (page, search, sort, `solved=true` or `false`)                                                  |
-| `GET`    | `/maintenance/:id`            | `maintenance:read`        | —               | —        | One maintenance villa                                                                                                       |
-| `POST`   | `/maintenance`                | `maintenance:create`      | optional        | —        | Add a maintenance villa (villa number and location typed by hand)                                                           |
-| `PATCH`  | `/maintenance/:id`            | `maintenance:update`      | —               | optional | Change it, or check it as solved (`solved: true`) and back                                                                  |
-| `DELETE` | `/maintenance/:id`            | `maintenance:delete`      | —               | optional | Delete a maintenance villa                                                                                                  |
-| `GET`    | `/owner-notes`                | `owner-notes:read`        | —               | —        | List the owner notes (page, search, sort, `villaId`, `done=true` or `false`)                                                |
-| `GET`    | `/foreman-missions`           | `foreman-missions:read`   | —               | —        | List the foreman missions (page, search, sort, `villaId`, `done=true` or `false`)                                           |
-| `GET`    | `/owner-notes/:id`            | `owner-notes:read`        | —               | —        | One owner note                                                                                                              |
-| `GET`    | `/foreman-missions/:id`       | `foreman-missions:read`   | —               | —        | One foreman mission                                                                                                         |
-| `POST`   | `/owner-notes`                | `owner-notes:create`      | optional        | —        | Add an owner note for a villa; reminded daily until done                                                                    |
-| `POST`   | `/foreman-missions`           | `foreman-missions:create` | optional        | —        | Add a foreman mission for a villa; reminded daily until done                                                                |
-| `PATCH`  | `/owner-notes/:id`            | `owner-notes:update`      | —               | optional | Change it, or check it as done (`done: true`) and back                                                                      |
-| `PATCH`  | `/foreman-missions/:id`       | `foreman-missions:update` | —               | optional | Change it, or check it as done (`done: true`) and back                                                                      |
-| `DELETE` | `/owner-notes/:id`            | `owner-notes:delete`      | —               | optional | Delete an owner note (and its reminders)                                                                                    |
-| `DELETE` | `/foreman-missions/:id`       | `foreman-missions:delete` | —               | optional | Delete a foreman mission (and its reminders)                                                                                |
-| `GET`    | `/payments`                   | `payments:read`           | —               | —        | List the payments to contractors (page, search, sort, `status`, `contractorId`, `villaId`, `overdue=true`), with the totals |
-| `GET`    | `/payments/export`            | `payments:read`           | —               | —        | The list as an Excel or PDF file (`format=xlsx` or `pdf`, same filters)                                                     |
-| `GET`    | `/payments/import/template`   | `payments:create`         | —               | —        | The Excel import template                                                                                                   |
-| `POST`   | `/payments/import`            | `payments:create`         | required        | —        | Import payments from Excel (`dryRun=true` checks only)                                                                      |
-| `GET`    | `/payments/:id`               | `payments:read`           | —               | —        | One payment                                                                                                                 |
-| `POST`   | `/payments`                   | `payments:create`         | optional        | —        | Add a payment to a contractor (for a villa or general)                                                                      |
-| `PATCH`  | `/payments/:id`               | `payments:update`         | —               | optional | Change it, or mark it paid (`status: "PAID"`, paid date today unless given) and back                                        |
-| `DELETE` | `/payments/:id`               | `payments:delete`         | —               | optional | Delete a payment, its files and its reminders                                                                               |
-| `POST`   | `/payments/:id/files`         | `payments:update`         | —               | —        | Add receipt or invoice files (multipart `file`, PDF, JPG or PNG, up to 10)                                                  |
-| `GET`    | `/payments/:id/files/:fileId` | `payments:read`           | —               | —        | Show one file (inline)                                                                                                      |
-| `DELETE` | `/payments/:id/files/:fileId` | `payments:update`         | —               | —        | Remove one file                                                                                                             |
+| Method   | Path                          | Access                    | Idempotency-Key | If-Match | Purpose                                                                                                                                               |
+| -------- | ----------------------------- | ------------------------- | --------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`    | `/maintenance`                | `maintenance:read`        | —               | —        | List the maintenance villas (page, search, sort, `solved=true` or `false`)                                                                            |
+| `GET`    | `/maintenance/:id`            | `maintenance:read`        | —               | —        | One maintenance villa                                                                                                                                 |
+| `POST`   | `/maintenance`                | `maintenance:create`      | optional        | —        | Add a maintenance villa (villa number and location typed by hand)                                                                                     |
+| `PATCH`  | `/maintenance/:id`            | `maintenance:update`      | —               | optional | Change it, or check it as solved (`solved: true`) and back                                                                                            |
+| `DELETE` | `/maintenance/:id`            | `maintenance:delete`      | —               | optional | Delete a maintenance villa                                                                                                                            |
+| `GET`    | `/owner-notes`                | `owner-notes:read`        | —               | —        | List the owner notes (page, search, sort, `villaId`, `done=true` or `false`)                                                                          |
+| `GET`    | `/foreman-missions`           | `foreman-missions:read`   | —               | —        | List the foreman missions (page, search, sort, `villaId`, `done=true` or `false`)                                                                     |
+| `GET`    | `/owner-notes/:id`            | `owner-notes:read`        | —               | —        | One owner note                                                                                                                                        |
+| `GET`    | `/foreman-missions/:id`       | `foreman-missions:read`   | —               | —        | One foreman mission                                                                                                                                   |
+| `POST`   | `/owner-notes`                | `owner-notes:create`      | optional        | —        | Add an owner note for a villa; reminded daily until done                                                                                              |
+| `POST`   | `/foreman-missions`           | `foreman-missions:create` | optional        | —        | Add a foreman mission for a villa; reminded daily until done                                                                                          |
+| `PATCH`  | `/owner-notes/:id`            | `owner-notes:update`      | —               | optional | Change it, or check it as done (`done: true`) and back                                                                                                |
+| `PATCH`  | `/foreman-missions/:id`       | `foreman-missions:update` | —               | optional | Change it, or check it as done (`done: true`) and back                                                                                                |
+| `DELETE` | `/owner-notes/:id`            | `owner-notes:delete`      | —               | optional | Delete an owner note (and its reminders)                                                                                                              |
+| `DELETE` | `/foreman-missions/:id`       | `foreman-missions:delete` | —               | optional | Delete a foreman mission (and its reminders)                                                                                                          |
+| `GET`    | `/store/items`                | `store:read`              | —               | —        | List the store items with their stock (page, search, sort, `category`, `low=true`, `active`); `summary` counts the active, low and out-of-stock items |
+| `GET`    | `/store/items/export`         | `store:read`              | —               | —        | The stock list as an Excel or PDF file (`format=xlsx` or `pdf`, same filters, `columns` to choose them)                                               |
+| `GET`    | `/store/items/options`        | `store:read`              | —               | —        | Every active store item, by name, for a picker                                                                                                        |
+| `GET`    | `/store/items/:id`            | `store:read`              | —               | —        | One store item                                                                                                                                        |
+| `POST`   | `/store/items`                | `store:create`            | optional        | —        | Add a store item, with its opening stock as a first receipt                                                                                           |
+| `PATCH`  | `/store/items/:id`            | `store:update`            | —               | optional | Change an item's details (never its stock) or deactivate it                                                                                           |
+| `DELETE` | `/store/items/:id`            | `store:delete`            | —               | optional | Delete a store item that never moved                                                                                                                  |
+| `GET`    | `/store/factories`            | `store:read`              | —               | —        | The factories of the wires and the boxes, wires first, each with how many items come from it                                                          |
+| `POST`   | `/store/factories`            | `store:create`            | optional        | —        | Add a wire or box factory                                                                                                                             |
+| `PATCH`  | `/store/factories/:id`        | `store:update`            | —               | —        | Rename a factory (its category stays)                                                                                                                 |
+| `DELETE` | `/store/factories/:id`        | `store:delete`            | —               | —        | Delete a factory no item comes from                                                                                                                   |
+| `GET`    | `/store/item-names`           | `store:read`              | —               | —        | The list of item names, by category and name                                                                                                          |
+| `POST`   | `/store/item-names`           | `store:create`            | optional        | —        | Add a name to the list                                                                                                                                |
+| `PATCH`  | `/store/item-names/:id`       | `store:update`            | —               | —        | Change an item of the list (items already added from it keep what they were given)                                                                    |
+| `DELETE` | `/store/item-names/:id`       | `store:delete`            | —               | —        | Remove a name from the list (items keep their names)                                                                                                  |
+| `GET`    | `/store/warehouses`           | `store:read`              | —               | —        | The stores (Mutlaa, Khitan), in their order                                                                                                           |
+| `GET`    | `/store/import/template`      | `store:import`            | —               | —        | The empty stock items import file, with an example row                                                                                                |
+| `POST`   | `/store/import`               | `store:import`            | required        | —        | Import items and their stock into one store (`?warehouseId=`, `?dryRun=true` only checks)                                                             |
+| `GET`    | `/store/movements`            | `store:read`              | —               | —        | The stock movements, newest first (page, search, `itemId`, `villaId`, `kind`, `from`, `to`)                                                           |
+| `GET`    | `/store/movements/export`     | `store:read`              | —               | —        | The movements as an Excel or PDF file (`format=xlsx` or `pdf`, same filters, `columns` to choose them)                                                |
+| `POST`   | `/store/movements`            | `store:update`            | optional        | —        | Receive stock, issue it to a villa or a person, or correct it to a count                                                                              |
+| `DELETE` | `/store/movements/:id`        | `store:update`            | —               | —        | Take back an item's last movement; its stock goes back                                                                                                |
+| `GET`    | `/payments`                   | `payments:read`           | —               | —        | List the payments to contractors (page, search, sort, `status`, `contractorId`, `villaId`, `overdue=true`), with the totals                           |
+| `GET`    | `/payments/export`            | `payments:read`           | —               | —        | The list as an Excel or PDF file (`format=xlsx` or `pdf`, same filters)                                                                               |
+| `GET`    | `/payments/import/template`   | `payments:create`         | —               | —        | The Excel import template                                                                                                                             |
+| `POST`   | `/payments/import`            | `payments:create`         | required        | —        | Import payments from Excel (`dryRun=true` checks only)                                                                                                |
+| `GET`    | `/payments/:id`               | `payments:read`           | —               | —        | One payment                                                                                                                                           |
+| `POST`   | `/payments`                   | `payments:create`         | optional        | —        | Add a payment to a contractor (for a villa or general)                                                                                                |
+| `PATCH`  | `/payments/:id`               | `payments:update`         | —               | optional | Change it, or mark it paid (`status: "PAID"`, paid date today unless given) and back                                                                  |
+| `DELETE` | `/payments/:id`               | `payments:delete`         | —               | optional | Delete a payment, its files and its reminders                                                                                                         |
+| `POST`   | `/payments/:id/files`         | `payments:update`         | —               | —        | Add receipt or invoice files (multipart `file`, PDF, JPG or PNG, up to 10)                                                                            |
+| `GET`    | `/payments/:id/files/:fileId` | `payments:read`           | —               | —        | Show one file (inline)                                                                                                                                |
+| `DELETE` | `/payments/:id/files/:fileId` | `payments:update`         | —               | —        | Remove one file                                                                                                                                       |
 
 ### Materials
 
@@ -391,6 +413,7 @@ The caller's own notifications only (the small works that are due soon or overdu
 | Method | Path                              | Access                      | Idempotency-Key | If-Match | Purpose                                                                                                     |
 | ------ | --------------------------------- | --------------------------- | --------------- | -------- | ----------------------------------------------------------------------------------------------------------- |
 | `GET`  | `/villas/export`                  | `villas:export`             | —               | —        | The villas of the current filters (xlsx or pdf; see [imports-exports.md](imports-exports.md))               |
+| `GET`  | `/monthly-progress/export`        | `villas:export`             | —               | —        | The Monthly Payments page as a file (xlsx or pdf), with the totals; never for a linked electrical engineer  |
 | `GET`  | `/open-works/export`              | `open-works:export`         | —               | —        | The open works of the current filters (xlsx or pdf; see [imports-exports.md](imports-exports.md))           |
 | `GET`  | `/daily-reports/export`           | `daily-reports:export`      | —               | —        | The daily reports of the current filters (xlsx or pdf; see [imports-exports.md](imports-exports.md))        |
 | `GET`  | `/small-works/export`             | `small-works:export`        | —               | —        | The small works of the current filters (xlsx or pdf; see [imports-exports.md](imports-exports.md))          |
