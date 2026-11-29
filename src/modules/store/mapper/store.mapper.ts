@@ -5,9 +5,10 @@ import type {
   StoreItemDto,
   StoreMovementDto,
   StoreStockDto,
+  StoreSupplierDto,
   StoreWarehouseDto,
 } from "../dto/store.dto.js";
-import type { StoreItemRow, StoreMovementRow } from "../repository/store.repository.js";
+import type { StoreItemRow, StoreMovementRow, StoreSupplierRow } from "../repository/store.repository.js";
 
 const num = (value: { toNumber(): number }): number => value.toNumber();
 
@@ -39,6 +40,11 @@ export function toStoreItemDto(
     factory: row.factory,
     quantity: Math.round(chosen.reduce((total, stock) => total + stock.quantity, 0) * 100) / 100,
     minQuantity: row.minQuantity === null ? null : num(row.minQuantity),
+    unitPriceMinor: row.unitPriceMinor,
+    valueMinor:
+      row.unitPriceMinor === null
+        ? null
+        : Math.round(chosen.reduce((total, stock) => total + stock.quantity, 0) * row.unitPriceMinor),
     low: chosen.some((stock) => stock.low),
     stocks,
     active: row.active,
@@ -57,7 +63,24 @@ export const toStoreItemSnapshot = (row: StoreItemRow) => ({
   unit: row.unit,
   factory: row.factory?.name ?? null,
   minQuantity: row.minQuantity === null ? null : num(row.minQuantity),
+  unitPriceMinor: row.unitPriceMinor,
   active: row.active,
+  notes: row.notes,
+});
+
+export const toStoreSupplierDto = (row: StoreSupplierRow): StoreSupplierDto => ({
+  id: row.id,
+  name: row.name,
+  phone: row.phone,
+  notes: row.notes,
+  receiptCount: row._count.movements,
+  createdAt: row.createdAt.toISOString(),
+});
+
+// What the audit entries keep about a supplier.
+export const toStoreSupplierSnapshot = (row: StoreSupplierRow) => ({
+  name: row.name,
+  phone: row.phone,
   notes: row.notes,
 });
 
@@ -95,8 +118,11 @@ export function toStoreMovementDto(
     change,
     quantity: Math.abs(change),
     balanceAfter: num(row.balanceAfter),
+    unitPriceMinor: row.unitPriceMinor,
+    valueMinor: row.unitPriceMinor === null ? null : Math.round(Math.abs(change) * row.unitPriceMinor),
     transfer: row.transferId !== null && other ? { id: row.transferId, warehouse: other.warehouse } : null,
     villa: row.villa,
+    supplier: row.supplier,
     party: row.party,
     reference: row.reference,
     note: row.note,

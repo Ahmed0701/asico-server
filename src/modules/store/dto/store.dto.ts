@@ -29,6 +29,9 @@ export type StoreItemDto = {
   factory: { id: string; name: string } | null;
   quantity: number;
   minQuantity: number | null;
+  // The price of one unit (KWD fils), and the value of `quantity` at it (null: not priced).
+  unitPriceMinor: number | null;
+  valueMinor: number | null;
   low: boolean;
   stocks: StoreStockDto[];
   active: boolean;
@@ -40,6 +43,39 @@ export type StoreItemDto = {
 };
 
 // A factory the store's wires or boxes come from. `itemCount`: how many items come from it (it is deleted only at 0).
+// A supplier the store buys from. `receiptCount`: how many receipts name it.
+export type StoreSupplierDto = {
+  id: string;
+  name: string;
+  phone: string | null;
+  notes: string | null;
+  receiptCount: number;
+  createdAt: string;
+};
+
+// One item in the usage report: what was received and issued in the period, and the value of each at the price each
+// movement was made at (KWD fils). `unpriced`: how many of those movements had no price (their value is not counted).
+export type StoreUsageItemDto = {
+  itemId: string;
+  name: string;
+  unit: string;
+  factory: string | null;
+  received: number;
+  issued: number;
+  receivedValueMinor: number;
+  issuedValueMinor: number;
+  unpriced: number;
+};
+
+// One villa in the usage report: how many issues went to it in the period, and their value (KWD fils).
+export type StoreUsageVillaDto = {
+  villaId: string;
+  villaNumber: string;
+  issues: number;
+  issuedValueMinor: number;
+  unpriced: number;
+};
+
 export type StoreFactoryDto = {
   id: string;
   name: string;
@@ -61,7 +97,11 @@ export type StoreItemNameDto = {
 
 // Over every active item, whatever the filters, in the store asked for (or, without one: low in any store, and out of
 // stock in all of them).
-export type StoreSummaryDto = { itemCount: number; lowCount: number; outCount: number };
+// `valueMinor`: the value of the stock at the items' prices (KWD fils); an item with no price counts for nothing.
+export type StoreSummaryDto = { itemCount: number; lowCount: number; outCount: number; valueMinor: number };
+
+// What the store issued to a villa, in value (KWD fils), and how many of those issues had no price.
+export type StoreVillaValueDto = { valueMinor: number; unpriced: number };
 
 export type StoreItemListResult = { items: StoreItemDto[]; meta: PageMeta; summary: StoreSummaryDto };
 
@@ -95,8 +135,13 @@ export type StoreMovementDto = {
   change: number;
   quantity: number;
   balanceAfter: number;
+  // The price it was made at (KWD fils) and the value of its quantity at it (null: not priced).
+  unitPriceMinor: number | null;
+  valueMinor: number | null;
   transfer: { id: string; warehouse: StoreWarehouseDto } | null;
   villa: { id: string; villaNumber: string } | null;
+  // The supplier a receipt came from (null: none, or it was deleted; its name stays in `party`).
+  supplier: { id: string; name: string } | null;
   party: string | null;
   reference: string | null;
   note: string | null;
@@ -105,5 +150,8 @@ export type StoreMovementDto = {
   createdAt: string;
   latest: boolean;
 };
+
+// What a stock count did: how many items it corrected, and how many already had the counted stock.
+export type StoreCountResultDto = { adjusted: number; unchanged: number };
 
 export type StoreMovementListResult = { items: StoreMovementDto[]; meta: PageMeta };

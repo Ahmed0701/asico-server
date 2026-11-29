@@ -13,6 +13,7 @@ import {
 import {
   listStoreItemsQuerySchema,
   listStoreMovementsQuerySchema,
+  storeReportQuerySchema,
 } from "../../../src/modules/store/index.js";
 import { listDailyLabourQuerySchema } from "../../../src/modules/daily-labour/index.js";
 import { listDailyReportsQuerySchema } from "../../../src/modules/daily-reports/index.js";
@@ -178,6 +179,7 @@ function lists() {
           unit: "m",
           quantity: n === 3 ? 0 : 1250.5,
           minQuantity: n === 4 ? null : 100,
+          unitPriceMinor: n === 4 ? null : 1250,
           low: n === 3,
           active: n !== 4,
           notes: n === 4 ? null : text(n, "Red and black"),
@@ -190,6 +192,28 @@ function lists() {
         meta: { total: 4 },
         summary: { itemCount: 3, lowCount: 1, outCount: 1 },
       })),
+      usageByItem: vi.fn(async () =>
+        rowsOf((n) => ({
+          itemId: `i${n}`,
+          name: text(n, "Cable 4mm"),
+          unit: "m",
+          factory: n === 4 ? null : text(n, "KWT Wires"),
+          received: 30.5,
+          issued: n === 3 ? 0 : 12,
+          receivedValueMinor: 38125,
+          issuedValueMinor: n === 3 ? 0 : 15000,
+          unpriced: n === 4 ? 2 : 0,
+        })),
+      ),
+      usageByVilla: vi.fn(async () =>
+        rowsOf((n) => ({
+          villaId: `v${n}`,
+          villaNumber: text(n, "V-12"),
+          issues: n,
+          issuedValueMinor: n * 1250,
+          unpriced: n === 4 ? 1 : 0,
+        })),
+      ),
       listMovements: page(
         rowsOf((n) => ({
           id: `m${n}`,
@@ -436,6 +460,20 @@ const CASES: Case[] = [
     names: EXPORT_NAMES.storeMovements,
     summaryLines: 0,
     run: (s, f) => s.storeMovementsExport(parse(listStoreMovementsQuerySchema, f), actor, ctx),
+  },
+  {
+    name: "store usage by item",
+    stem: "store-usage-items",
+    names: EXPORT_NAMES.storeUsageItems,
+    summaryLines: 3,
+    run: (s, f) => s.storeUsageItemsExport(parse(storeReportQuerySchema, f), actor, ctx),
+  },
+  {
+    name: "store usage by villa",
+    stem: "store-usage-villas",
+    names: EXPORT_NAMES.storeUsageVillas,
+    summaryLines: 2,
+    run: (s, f) => s.storeUsageVillasExport(parse(storeReportQuerySchema, f), actor, ctx),
   },
   {
     name: "contractor summary",
@@ -830,6 +868,8 @@ describe("the filters a file reports", () => {
     areas: listAreasQuerySchema,
     "store stock": listStoreItemsQuerySchema,
     "store movements": listStoreMovementsQuerySchema,
+    "store usage by item": storeReportQuerySchema,
+    "store usage by villa": storeReportQuerySchema,
     "audit log": listAuditLogsQuerySchema,
     "monthly payments": monthlyProgressQuerySchema,
   } as const;

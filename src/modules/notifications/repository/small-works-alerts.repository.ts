@@ -63,6 +63,12 @@ export type UnsentNotification = { id: string; kind: NotificationKindValue; data
 export type Admin = { id: string; email: string; name: string };
 
 // What the hourly job reads and writes. It never audits: the notifications are a derived feed, not a change a person made.
+// An active store item low in some store: its name, unit, minimum, and the low stores with their stock ("Mutlaa 4, Khitan 0").
+export type LowStockToRemind = { id: string; name: string; unit: string; minimum: string; stores: string };
+
+// "10.00" is written "10", "2.50" is "2.5".
+const trimNumber = (value: string): string => value.replace(/\.?0+$/, "") || "0";
+
 export class SmallWorksAlertsRepository {
   transaction<T>(work: (tx: Db) => Promise<T>, options?: { timeout: number; maxWait: number }): Promise<T> {
     return prisma.$transaction(work, options);
@@ -136,6 +142,67 @@ export class SmallWorksAlertsRepository {
           description: work.phaseName,
           contractorName: work.contractorName ?? "-",
           endDate: toDay(work.endDate),
+        } satisfies NotificationData,
+      })),
+      skipDuplicates: true,
+    });
+    const made = await db.notification.findMany({
+      where: { id: { in: planned.map(({ id }) => id) } },
+      select: { id: true },
+    });
+    if (made.length > 0 && recipientIds.length > 0) {
+      await db.notificationRecipient.createMany({
+        data: made.flatMap(({ id }) => recipientIds.map((userId) => ({ notificationId: id, userId }))),
+        skipDuplicates: true,
+      });
+    }
+    return made.length;
+  }
+
+  // The active store items at or below their minimum in some store, with no STORE_LOW_STOCK for `today` yet: one reminder per
+  // item and day, however often the job runs. `stores` says which stores are low and how much each has.
+  findLowStockToRemind(today: string, db: Db): Promise<LowStockToRemind[]> {
+    return db.$queryRaw<LowStockToRemind[]>(Prisma.sql`
+      SELECT i."id", i."name", i."unit", i."minQuantity"::text AS "minimum",
+        string_agg(w."name" || ' ' || trim(to_char(COALESCE(st."quantity", 0), 'FM999999999990.99'), '.'), ', '
+          ORDER BY w."sortOrder", w."name") AS "stores"
+      FROM "StoreItem" i
+      CROSS JOIN "StoreWarehouse" w
+      LEFT JOIN "StoreStock" st ON st."itemId" = i."id" AND st."warehouseId" = w."id"
+      WHERE i."active" AND i."minQuantity" IS NOT NULL AND COALESCE(st."quantity", 0) <= i."minQuantity"
+        AND NOT EXISTS (
+          SELECT 1 FROM "Notification" n
+          WHERE n."storeItemId" = i."id" AND n."kind" = 'STORE_LOW_STOCK' AND n."endDate" = ${today}::date
+        )
+      GROUP BY i."id"
+      ORDER BY i."name" ASC, i."id" ASC`);
+  }
+
+  // Saves one STORE_LOW_STOCK per item for `today` and a copy for every recipient. The unique key (item, kind, day) has the
+  // last word. Returns how many this call really made.
+  async createLowStockNotifications(
+    items: readonly LowStockToRemind[],
+    today: string,
+    recipientIds: readonly string[],
+    db: Db,
+  ): Promise<number> {
+    if (items.length === 0) {
+      return 0;
+    }
+    const day = new Date(`${today}T00:00:00.000Z`);
+    const planned = items.map((item) => ({ id: randomUUID(), item }));
+    await db.notification.createMany({
+      data: planned.map(({ id, item }) => ({
+        id,
+        kind: "STORE_LOW_STOCK" as const,
+        storeItemId: item.id,
+        endDate: day,
+        // The item, the stores it is low in with their stock, and its minimum (in the fields every notification has).
+        data: {
+          villaNumber: item.name,
+          description: item.stores,
+          contractorName: `${trimNumber(item.minimum)} ${item.unit}`,
+          endDate: today,
         } satisfies NotificationData,
       })),
       skipDuplicates: true,

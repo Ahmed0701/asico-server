@@ -9,6 +9,7 @@ export const NOTIFICATION_KINDS = [
   "OWNER_NOTE_REMINDER",
   "FOREMAN_MISSION_REMINDER",
   "PAYMENT_OVERDUE",
+  "STORE_LOW_STOCK",
 ] as const;
 export type NotificationKindValue = (typeof NOTIFICATION_KINDS)[number];
 
@@ -33,7 +34,7 @@ export type NotificationDto = {
   body: LocalizedText;
   // What to open when the notification is clicked.
   entity: {
-    type: "SMALL_WORK" | "OPEN_WORK" | "OWNER_NOTE" | "FOREMAN_MISSION" | "PAYMENT";
+    type: "SMALL_WORK" | "OPEN_WORK" | "OWNER_NOTE" | "FOREMAN_MISSION" | "PAYMENT" | "STORE_ITEM";
     id: string;
     villaId: string;
   };

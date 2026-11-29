@@ -175,6 +175,8 @@ See [write-safety.md](write-safety.md).
 | `STORE_MOVEMENT_NOT_LATEST`           | 409    | Taking back a store movement that is not the item's last one.                                                                                       |
 | `STORE_FACTORY_NOT_FOUND`             | 404    | No such store factory.                                                                                                                              |
 | `STORE_FACTORY_NAME_TAKEN`            | 409    | Another factory of the same category already has this name, whatever its case.                                                                      |
+| `STORE_SUPPLIER_NAME_TAKEN` | 409 | Another supplier already has this name, whatever its case. |
+| `STORE_SUPPLIER_NOT_FOUND` | 404 | No store supplier with this id. |
 | `STORE_FACTORY_IN_USE`                | 409    | Deleting a store factory that items come from.                                                                                                      |
 | `STORE_FACTORY_REQUIRED`              | 422    | A wire without a factory (on adding it, or changing its category or factory).                                                                       |
 | `STORE_FACTORY_WRONG_CATEGORY`        | 422    | A factory of another category, or a factory for an item that is not a wire.                                                                         |

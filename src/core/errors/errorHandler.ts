@@ -3,6 +3,7 @@ import { logger } from "../config/logger.js";
 import { t } from "../i18n/index.js";
 import type { LocaleCode } from "../../shared/constants/enums.js";
 import { isDatabaseBusy } from "../database/transactions.js";
+import { errorAlerts } from "../monitoring/errorAlerts.js";
 import { AppError } from "./AppError.js";
 
 function clientStatus(err: unknown): number | undefined {
@@ -52,6 +53,13 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
   }
 
   logger.error({ err, requestId: req.requestId }, "unhandled error");
+  errorAlerts.report({
+    kind: "unhandled error",
+    err,
+    requestId: req.requestId,
+    method: req.method,
+    path: req.path,
+  });
   res.status(appError?.statusCode ?? 500).json({
     code: appError?.code ?? "INTERNAL_ERROR",
     message: appError?.message ?? t(req.locale, "errors.internal"),

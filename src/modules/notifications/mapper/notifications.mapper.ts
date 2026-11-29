@@ -29,6 +29,10 @@ const TEXT_KEYS: Record<NotificationKindValue, { title: MessageKey; body: Messag
     title: "notifications.paymentOverdue.title",
     body: "notifications.paymentOverdue.body",
   },
+  STORE_LOW_STOCK: {
+    title: "notifications.storeLowStock.title",
+    body: "notifications.storeLowStock.body",
+  },
 };
 
 // The thing the notification is about: the database keeps exactly one of them set.
@@ -45,6 +49,9 @@ function entityOf(notification: RecipientRow["notification"]): NotificationDto["
       id: notification.foremanMission.id,
       villaId: notification.foremanMission.villaId,
     };
+  }
+  if (notification.storeItem) {
+    return { type: "STORE_ITEM", id: notification.storeItem.id, villaId: "" };
   }
   if (notification.workItem) {
     return { type: "OPEN_WORK", id: notification.workItem.id, villaId: notification.workItem.villaId };

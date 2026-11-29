@@ -18,7 +18,11 @@ import { exportQuery, type ParsedExport } from "../../src/modules/exports/valida
 import { listOpenWorksQuerySchema } from "../../src/modules/open-works/index.js";
 import { listSiteReportsQuerySchema } from "../../src/modules/site-reports/index.js";
 import { listSmallWorksQuerySchema } from "../../src/modules/small-works/index.js";
-import { listStoreItemsQuerySchema, listStoreMovementsQuerySchema } from "../../src/modules/store/index.js";
+import {
+  listStoreItemsQuerySchema,
+  listStoreMovementsQuerySchema,
+  storeReportQuerySchema,
+} from "../../src/modules/store/index.js";
 import { listVillasQuerySchema } from "../../src/modules/villas/index.js";
 import { monthlyProgressQuerySchema } from "../../src/modules/monthly-progress/index.js";
 
@@ -76,6 +80,8 @@ function service(): ExportsService {
         summary: { itemCount: 0, lowCount: 0, outCount: 0 },
       })),
       listMovements: vi.fn(async () => ({ items: [], meta: { total: 0 } })),
+      usageByItem: vi.fn(async () => []),
+      usageByVilla: vi.fn(async () => []),
     } as never,
     now: () => NOW,
   });
@@ -147,6 +153,16 @@ export const EXPORTS: { route: string; summaryLines: number; run: Run }[] = [
     route: "/store/movements/export",
     summaryLines: 0,
     run: (s) => s.storeMovementsExport(parse(listStoreMovementsQuerySchema), actor, ctx),
+  },
+  {
+    route: "/store/reports/items/export",
+    summaryLines: 3,
+    run: (s) => s.storeUsageItemsExport(parse(storeReportQuerySchema), actor, ctx),
+  },
+  {
+    route: "/store/reports/villas/export",
+    summaryLines: 2,
+    run: (s) => s.storeUsageVillasExport(parse(storeReportQuerySchema), actor, ctx),
   },
   {
     route: "/contractors/:id/summary/export",

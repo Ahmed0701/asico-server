@@ -106,6 +106,7 @@ describe("docs/api.md", async () => {
         "site-reports",
         "small-works",
         "store",
+        "store/item-names",
         "villas",
       ]
         .map((name) => `POST /${name}/import`)

@@ -15,7 +15,11 @@ import { listElectricalEngineersQuerySchema } from "../../electrical-engineers/i
 import { listOpenWorksQuerySchema } from "../../open-works/index.js";
 import { listSiteReportsQuerySchema } from "../../site-reports/index.js";
 import { listSmallWorksQuerySchema } from "../../small-works/index.js";
-import { listStoreItemsQuerySchema, listStoreMovementsQuerySchema } from "../../store/index.js";
+import {
+  listStoreItemsQuerySchema,
+  listStoreMovementsQuerySchema,
+  storeReportQuerySchema,
+} from "../../store/index.js";
 import { listVillasQuerySchema } from "../../villas/index.js";
 import { monthlyProgressQuerySchema } from "../../monthly-progress/index.js";
 import { denyEngineerScope } from "../../../core/middleware/denyEngineerScope.js";
@@ -121,6 +125,18 @@ exportsRouter.get(
   ...can(PERMISSIONS.STORE_READ),
   validate(exportQuery(listStoreMovementsQuerySchema), "query"),
   controller.storeMovements,
+);
+exportsRouter.get(
+  "/store/reports/items/export",
+  ...can(PERMISSIONS.STORE_READ),
+  validate(exportQuery(storeReportQuerySchema), "query"),
+  controller.storeUsageItems,
+);
+exportsRouter.get(
+  "/store/reports/villas/export",
+  ...can(PERMISSIONS.STORE_READ),
+  validate(exportQuery(storeReportQuerySchema), "query"),
+  controller.storeUsageVillas,
 );
 exportsRouter.get(
   "/audit-logs/export",

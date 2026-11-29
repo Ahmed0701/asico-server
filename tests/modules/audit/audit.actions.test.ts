@@ -54,14 +54,21 @@ const ENGLISH: Record<string, string> = {
   "export.areas": "Exported areas",
   "export.store-items": "Exported the store stock",
   "store.transfer": "Transferred stock between stores",
+  "store.count": "Counted the stock of a store",
   "store.import": "Imported stock items",
   "store_factory.create": "Added a store factory",
   "store_factory.update": "Renamed a store factory",
   "store_factory.delete": "Deleted a store factory",
+  "store_supplier.create": "Added a store supplier",
+  "store_supplier.update": "Changed a store supplier",
+  "store_supplier.delete": "Deleted a store supplier",
   "store_item_name.create": "Added a name to the item names list",
+  "store_item_name.import": "Imported items into the items list",
   "store_item_name.update": "Changed an item of the items list",
   "store_item_name.delete": "Removed a name from the item names list",
   "export.store-movements": "Exported the store movements",
+  "export.store-usage-items": "Exported the store usage by item",
+  "export.store-usage-villas": "Exported the store usage by villa",
   "export.audit-logs": "Exported the audit log",
   "export.civil-engineers": "Exported civil engineers",
   "export.contractor-summary": "Exported the contractor summary",
@@ -188,7 +195,7 @@ const ENGLISH: Record<string, string> = {
 describe("action labels", () => {
   it("knows exactly the actions of the list above", () => {
     expect(Object.keys(ACTION_LABEL_KEYS).sort()).toEqual(Object.keys(ENGLISH).sort());
-    expect(Object.keys(ENGLISH)).toHaveLength(164);
+    expect(Object.keys(ENGLISH)).toHaveLength(171);
   });
 
   it.each(Object.entries(ENGLISH))("%s reads %j in English", (code, english) => {

@@ -163,6 +163,12 @@ export const EXPORT_NAMES = {
   mewInspection: { title: "MEW Inspection", sheet: "MEW Inspection", file: "mew-inspection" },
   storeItems: { title: "Store Stock", sheet: "Store Stock", file: "store-stock" },
   storeMovements: { title: "Store Movements", sheet: "Store Movements", file: "store-movements" },
+  storeUsageItems: { title: "Store Usage by Item", sheet: "Store Usage by Item", file: "store-usage-items" },
+  storeUsageVillas: {
+    title: "Store Usage by Villa",
+    sheet: "Store Usage by Villa",
+    file: "store-usage-villas",
+  },
 } as const;
 
 export const COLUMN_TITLES = {
@@ -246,6 +252,14 @@ export const COLUMN_TITLES = {
   stock: "Stock",
   minimumStock: "Minimum Stock",
   stockStatus: "Stock Status",
+  unitPrice: "Unit Price (KWD)",
+  stockValue: "Stock Value (KWD)",
+  received: "Received",
+  issued: "Issued",
+  receivedValue: "Received Value (KWD)",
+  issuedValue: "Issued Value (KWD)",
+  issues: "Issues",
+  unpricedMovements: "Without Price",
   active: "Active",
   lastMovement: "Last Movement (UTC)",
   movementDate: "Movement Date",

@@ -15,6 +15,7 @@ import type { Actor, RequestContext } from "../../../core/middleware/requestCont
 import {
   formatBoolean,
   formatDate,
+  formatDecimal,
   formatMoney,
   formatPercent,
   moneyCell,
@@ -50,6 +51,9 @@ import { MAX_LIMIT } from "../../../shared/query/pagination.js";
 import { AreasService, type AreaDto, type ListAreasQuery } from "../../areas/index.js";
 import {
   StoreService,
+  type StoreReportQuery,
+  type StoreUsageItemDto,
+  type StoreUsageVillaDto,
   type ListStoreItemsQuery,
   type ListStoreMovementsQuery,
   type StoreItemDto,
@@ -446,6 +450,8 @@ const STORE_ITEM_COLUMNS = [
   column("unit", COLUMN_TITLES.unit, "text"),
   column("stock", COLUMN_TITLES.stock, "decimal"),
   column("minimumStock", COLUMN_TITLES.minimumStock, "decimal"),
+  column("unitPrice", COLUMN_TITLES.unitPrice, "decimal"),
+  column("stockValue", COLUMN_TITLES.stockValue, "decimal"),
   column("stockStatus", COLUMN_TITLES.stockStatus, "text"),
   column("active", COLUMN_TITLES.active, "boolean"),
   column("lastMovement", COLUMN_TITLES.lastMovement, "datetime"),
@@ -469,6 +475,8 @@ function storeItemRow(line: StoreStockLine): ExportRow {
     unit: item.unit,
     stock: stock.quantity,
     minimumStock: item.minQuantity,
+    unitPrice: item.unitPriceMinor === null ? null : item.unitPriceMinor / 1000,
+    stockValue: item.unitPriceMinor === null ? null : Math.round(stock.quantity * item.unitPriceMinor) / 1000,
     stockStatus: storeStockStatus(line),
     active: item.active,
     lastMovement: asDate(item.lastMovementAt),
@@ -493,6 +501,50 @@ const STORE_MOVEMENT_COLUMNS = [
   column("createdBy", COLUMN_TITLES.createdBy, "text"),
   column("createdAt", COLUMN_TITLES.createdAt, "datetime"),
 ];
+
+// The usage report by item: what came in and went out in the period, and its value.
+const STORE_USAGE_ITEM_COLUMNS = [
+  { ...column("item", COLUMN_TITLES.item, "text"), textColor: itemNameColor },
+  column("factory", COLUMN_TITLES.factory, "text"),
+  column("unit", COLUMN_TITLES.unit, "text"),
+  column("received", COLUMN_TITLES.received, "decimal"),
+  column("issued", COLUMN_TITLES.issued, "decimal"),
+  column("receivedValue", COLUMN_TITLES.receivedValue, "decimal"),
+  column("issuedValue", COLUMN_TITLES.issuedValue, "decimal"),
+  column("unpricedMovements", COLUMN_TITLES.unpricedMovements, "integer"),
+];
+
+const fils = (minor: number): number => minor / 1000;
+
+function storeUsageItemRow(item: StoreUsageItemDto): ExportRow {
+  return {
+    item: item.name,
+    factory: item.factory,
+    unit: item.unit,
+    received: item.received,
+    issued: item.issued,
+    receivedValue: fils(item.receivedValueMinor),
+    issuedValue: fils(item.issuedValueMinor),
+    unpricedMovements: item.unpriced,
+  };
+}
+
+// The usage report by villa: how many issues went to each villa in the period, and their value.
+const STORE_USAGE_VILLA_COLUMNS = [
+  column("villaNumber", COLUMN_TITLES.villaNumber, "text"),
+  column("issues", COLUMN_TITLES.issues, "integer"),
+  column("issuedValue", COLUMN_TITLES.issuedValue, "decimal"),
+  column("unpricedMovements", COLUMN_TITLES.unpricedMovements, "integer"),
+];
+
+function storeUsageVillaRow(item: StoreUsageVillaDto): ExportRow {
+  return {
+    villaNumber: item.villaNumber,
+    issues: item.issues,
+    issuedValue: fils(item.issuedValueMinor),
+    unpricedMovements: item.unpriced,
+  };
+}
 
 // A transfer names the other store where a receipt names its supplier: "To Khitan" out of Mutlaa, "From Mutlaa" into Khitan.
 const storeMovementParty = (item: StoreMovementDto): string | null =>
@@ -824,7 +876,7 @@ export type ExportDependencies = {
   smallWorks?: SmallWorksService;
   siteReports?: SiteReportsService;
   dailyLabour?: DailyLabourService;
-  store?: Pick<StoreService, "listItems" | "listMovements" | "warehouses">;
+  store?: Pick<StoreService, "listItems" | "listMovements" | "warehouses" | "usageByItem" | "usageByVilla">;
   writers?: Writers;
   now?: () => Date;
 };
@@ -846,7 +898,10 @@ export class ExportsService {
   private readonly smallWorks: SmallWorksService;
   private readonly siteReports: SiteReportsService;
   private readonly dailyLabour: DailyLabourService;
-  private readonly store: Pick<StoreService, "listItems" | "listMovements" | "warehouses">;
+  private readonly store: Pick<
+    StoreService,
+    "listItems" | "listMovements" | "warehouses" | "usageByItem" | "usageByVilla"
+  >;
   private readonly writers: Writers;
   private readonly now: () => Date;
 
@@ -1287,6 +1342,86 @@ export class ExportsService {
           return { items, total: meta.total, extra: undefined };
         },
         toRow: storeMovementRow,
+      },
+      { format, columns, describe },
+      actor,
+      ctx,
+    );
+  }
+
+  // The store a report is of, by name ("Both stores" without one), for the lines above the table.
+  private async storeNameOf(warehouseId: string | undefined): Promise<string> {
+    if (warehouseId === undefined) return "Both stores";
+    const found = (await this.store.warehouses()).find((warehouse) => warehouse.id === warehouseId);
+    return found?.name ?? warehouseId;
+  }
+
+  // The usage report has no pages: all of it comes on the first, with the store and the totals above the table.
+  storeUsageItemsExport(
+    { format, query, columns, describe }: ParsedExport<StoreReportQuery>,
+    actor: Actor,
+    ctx: RequestContext,
+  ) {
+    type Extra = { store: string };
+    return this.run<StoreUsageItemDto, Extra>(
+      {
+        names: EXPORT_NAMES.storeUsageItems,
+        action: "export.store-usage-items",
+        entity: "StoreItem",
+        columns: STORE_USAGE_ITEM_COLUMNS,
+        filters: describeFilters(query),
+        applied: appliedFilters(query),
+        fetch: async (page) => {
+          const store = await this.storeNameOf(query.warehouseId);
+          const items = page === 1 ? await this.store.usageByItem(query) : [];
+          return { items, total: items.length, extra: { store } };
+        },
+        toRow: storeUsageItemRow,
+        summary: ({ items, extra }) => [
+          ["Store", extra.store],
+          [
+            "Received value (KWD)",
+            formatDecimal(fils(items.reduce((sum, item) => sum + item.receivedValueMinor, 0))),
+          ],
+          [
+            "Issued value (KWD)",
+            formatDecimal(fils(items.reduce((sum, item) => sum + item.issuedValueMinor, 0))),
+          ],
+        ],
+      },
+      { format, columns, describe },
+      actor,
+      ctx,
+    );
+  }
+
+  storeUsageVillasExport(
+    { format, query, columns, describe }: ParsedExport<StoreReportQuery>,
+    actor: Actor,
+    ctx: RequestContext,
+  ) {
+    type Extra = { store: string };
+    return this.run<StoreUsageVillaDto, Extra>(
+      {
+        names: EXPORT_NAMES.storeUsageVillas,
+        action: "export.store-usage-villas",
+        entity: "StoreMovement",
+        columns: STORE_USAGE_VILLA_COLUMNS,
+        filters: describeFilters(query),
+        applied: appliedFilters(query),
+        fetch: async (page) => {
+          const store = await this.storeNameOf(query.warehouseId);
+          const items = page === 1 ? await this.store.usageByVilla(query) : [];
+          return { items, total: items.length, extra: { store } };
+        },
+        toRow: storeUsageVillaRow,
+        summary: ({ items, extra }) => [
+          ["Store", extra.store],
+          [
+            "Issued value (KWD)",
+            formatDecimal(fils(items.reduce((sum, item) => sum + item.issuedValueMinor, 0))),
+          ],
+        ],
       },
       { format, columns, describe },
       actor,

@@ -33,6 +33,7 @@ export const CARD_PERMISSIONS = {
   ownerNotes: [PERMISSIONS.OWNER_NOTES_READ],
   foremanMissions: [PERMISSIONS.FOREMAN_MISSIONS_READ],
   payments: [PERMISSIONS.PAYMENTS_READ],
+  store: [PERMISSIONS.STORE_READ],
 } as const satisfies Record<string, readonly Permission[]>;
 
 export type DashboardCard = keyof typeof CARD_PERMISSIONS;
@@ -135,6 +136,8 @@ export type DashboardSummaryDto = {
     overdueMinor: number;
     paidThisMonthMinor: number;
   } | null;
+  // The store (store:read), over every active item: how many, how many are low in some store, how many have no stock at all.
+  store: { itemCount: number; lowCount: number; outCount: number } | null;
   generatedAt: string;
 };
 

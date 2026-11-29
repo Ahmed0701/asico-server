@@ -16,6 +16,7 @@ const select = {
       ownerNote: { select: { id: true, villaId: true } },
       foremanMission: { select: { id: true, villaId: true } },
       payment: { select: { id: true, villaId: true } },
+      storeItem: { select: { id: true } },
     },
   },
 } satisfies Prisma.NotificationRecipientSelect;
@@ -23,9 +24,9 @@ const select = {
 export type RecipientRow = Prisma.NotificationRecipientGetPayload<{ select: typeof select }>;
 
 // A notification whose subject is finished leaves the list and the unread count: a small work or an open work that is done,
-// an owner note or a foreman mission marked done, a payment paid. It is hidden, not deleted, so reopening the subject brings
-// it back.
-const STILL_OPEN: Prisma.NotificationRecipientWhereInput = {
+// an owner note or a foreman mission marked done, a payment paid, a store item no longer low in any store (or inactive). It is
+// hidden, not deleted, so reopening the subject brings it back. `lowItemIds`: the store items low right now.
+const stillOpen = (lowItemIds: readonly string[]): Prisma.NotificationRecipientWhereInput => ({
   notification: {
     NOT: {
       OR: [
@@ -34,10 +35,22 @@ const STILL_OPEN: Prisma.NotificationRecipientWhereInput = {
         { ownerNote: { is: { doneAt: { not: null } } } },
         { foremanMission: { is: { doneAt: { not: null } } } },
         { payment: { is: { status: "PAID" } } },
+        { AND: [{ storeItemId: { not: null } }, { storeItemId: { notIn: [...lowItemIds] } }] },
       ],
     },
   },
-};
+});
+
+// The active store items at or below their minimum in some store (a store with none of an item counts as zero).
+async function lowStoreItemIds(db: Db): Promise<string[]> {
+  const rows = await db.$queryRaw<{ id: string }[]>`
+    SELECT i."id" FROM "StoreItem" i
+    CROSS JOIN "StoreWarehouse" w
+    LEFT JOIN "StoreStock" st ON st."itemId" = i."id" AND st."warehouseId" = w."id"
+    WHERE i."active" AND i."minQuantity" IS NOT NULL AND COALESCE(st."quantity", 0) <= i."minQuantity"
+    GROUP BY i."id"`;
+  return rows.map((row) => row.id);
+}
 
 // A user's own notifications: every query is scoped by the user, so nobody reads or marks another user's.
 export class NotificationsRepository {
@@ -46,10 +59,11 @@ export class NotificationsRepository {
     { unread, skip, take }: { unread: boolean; skip: number; take: number },
     db: Db = prisma,
   ): Promise<{ rows: RecipientRow[]; total: number; unreadCount: number }> {
+    const open = stillOpen(await lowStoreItemIds(db));
     const where: Prisma.NotificationRecipientWhereInput = {
       userId,
       ...(unread ? { readAt: null } : {}),
-      ...STILL_OPEN,
+      ...open,
     };
     const [rows, total, unreadCount] = await Promise.all([
       db.notificationRecipient.findMany({
@@ -61,7 +75,7 @@ export class NotificationsRepository {
         take,
       }),
       db.notificationRecipient.count({ where }),
-      db.notificationRecipient.count({ where: { userId, readAt: null, ...STILL_OPEN } }),
+      db.notificationRecipient.count({ where: { userId, readAt: null, ...open } }),
     ]);
     return { rows, total, unreadCount };
   }

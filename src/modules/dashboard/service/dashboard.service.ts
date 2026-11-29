@@ -98,6 +98,7 @@ export class DashboardService {
         ownerNotes: may("ownerNotes") ? await this.repository.ownerNoteCounters(db) : null,
         foremanMissions: may("foremanMissions") ? await this.repository.foremanMissionCounters(db) : null,
         payments: may("payments") ? await this.repository.paymentCounters(window.today, db) : null,
+        store: may("store") ? await this.repository.storeCounters(db) : null,
       };
     });
     return toSummaryDto(parts, now, { window, policy: this.policy });

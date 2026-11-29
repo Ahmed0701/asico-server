@@ -4,7 +4,7 @@ import { importQuerySchema } from "../../../shared/import/query.js";
 import { paginationQuerySchema } from "../../../shared/query/pagination.js";
 import { calendarDateField } from "../../../shared/validation/dates.js";
 import { hasAnyField, required } from "../../../shared/validation/fields.js";
-import { STORE_FACTORY_CATEGORIES, STORE_ITEM_SORT_FIELDS } from "../dto/store.dto.js";
+import { STORE_ITEM_SORT_FIELDS } from "../dto/store.dto.js";
 
 const id = z.string(required).pipe(z.uuid({ error: "validation.idInvalid" }));
 const queryId = z.uuid({ error: "validation.idInvalid" });
@@ -42,6 +42,14 @@ const amount = (positive: boolean, error: string) =>
 const name = text(120, "validation.storeItemNameLength");
 const unit = text(20, "validation.unitLength");
 const minQuantity = amount(false, "validation.minQuantityInvalid").nullable().optional();
+// A unit price in KWD fils: a whole number, 0 or more (null: not priced).
+const unitPriceMinor = z
+  .number({ error: "validation.storePriceInvalid" })
+  .int({ error: "validation.storePriceInvalid" })
+  .min(0, { error: "validation.storePriceInvalid" })
+  .max(2_000_000_000, { error: "validation.storePriceInvalid" })
+  .nullable()
+  .optional();
 
 export const listStoreItemsQuerySchema = paginationQuerySchema.extend({
   sort: z.string().regex(sortPattern, { error: "validation.sortStoreItemsInvalid" }).optional(),
@@ -66,6 +74,7 @@ export const createStoreItemSchema = z
     category,
     unit,
     minQuantity,
+    unitPriceMinor,
     // Required for a wire (one of the wire factories); none for a box or anything else.
     factoryId: id.nullable().optional(),
     notes: optionalText(1000),
@@ -89,6 +98,7 @@ export const updateStoreItemSchema = z
     category: category.optional(),
     unit: unit.optional(),
     minQuantity,
+    unitPriceMinor,
     factoryId: id.nullable().optional(),
     notes: optionalText(1000),
     active: z.boolean({ error: "validation.booleanInvalid" }).optional(),
@@ -97,8 +107,19 @@ export const updateStoreItemSchema = z
 
 export const createStoreFactorySchema = z.strictObject({
   name: text(80, "validation.storeFactoryNameLength"),
-  category: z.enum(STORE_FACTORY_CATEGORIES, { error: "validation.storeFactoryCategoryInvalid" }),
+  // Only a wire has a factory now: a new factory is a wire factory. (Box factories added before stay, unused.)
+  category: z.enum(["WIRE"], { error: "validation.storeFactoryCategoryInvalid" }),
 });
+
+// A supplier the store buys from. The name is unique whatever its case.
+export const createStoreSupplierSchema = z.strictObject({
+  name: text(120, "validation.storeSupplierNameLength"),
+  phone: optionalText(40),
+  notes: optionalText(1000),
+});
+
+// Changes a supplier: only the fields sent.
+export const updateStoreSupplierSchema = createStoreSupplierSchema.partial();
 
 // Renames a factory. Its category stays: the items and the list entries that come from it depend on it.
 export const updateStoreFactorySchema = z.strictObject({
@@ -125,6 +146,15 @@ export const updateStoreItemNameSchema = z
   })
   .refine(hasAnyField, { error: "validation.atLeastOneField" });
 
+export const villaIssueValueParams = z.strictObject({ villaId: id });
+
+// The usage reports: what came in and went out in a period (both days included), in one store or in both.
+export const storeReportQuerySchema = z.object({
+  warehouseId: queryId.optional(),
+  from: calendarDateField.optional(),
+  to: calendarDateField.optional(),
+});
+
 export const listStoreMovementsQuerySchema = paginationQuerySchema.extend({
   // The movements of this store.
   warehouseId: queryId.optional(),
@@ -150,6 +180,8 @@ export const createStoreMovementSchema = z
     quantity: amount(false, "validation.quantityInvalid"),
     villaId: id.nullable().optional(),
     party: optionalText(120),
+    // A receipt's supplier, from the suppliers list (its name goes in `party`).
+    supplierId: id.nullable().optional(),
     reference: optionalText(60),
     note: optionalText(1000),
     movedOn: calendarDateField.optional(),
@@ -160,6 +192,13 @@ export const createStoreMovementSchema = z
     }
     if (value.kind === "ISSUE" && !value.villaId && !value.party) {
       ctx.addIssue({ code: "custom", message: "validation.storeIssueTarget", path: ["villaId"] });
+    }
+    if (value.kind !== "RECEIVE" && value.supplierId) {
+      ctx.addIssue({
+        code: "custom",
+        message: "validation.storeSupplierOnlyForReceive",
+        path: ["supplierId"],
+      });
     }
     if (value.kind !== "ISSUE" && value.villaId) {
       ctx.addIssue({ code: "custom", message: "validation.storeVillaOnlyForIssue", path: ["villaId"] });
@@ -173,6 +212,37 @@ export const createStoreMovementSchema = z
   });
 
 // An import of items and their stock goes into one store.
+// A stock count of one store: what was counted of each item. Each item once; the ones that differ are corrected to it.
+export const createStoreCountSchema = z
+  .strictObject({
+    warehouseId: id,
+    movedOn: calendarDateField.optional(),
+    note: optionalText(1000),
+    lines: z
+      .array(
+        z.strictObject({
+          itemId: id,
+          counted: amount(false, "validation.quantityInvalid"),
+        }),
+        { error: "validation.invalid" },
+      )
+      .min(1, { error: "validation.storeCountLines" })
+      .max(5000, { error: "validation.storeCountLines" }),
+  })
+  .superRefine((value, ctx) => {
+    const seen = new Set<string>();
+    value.lines.forEach((line, index) => {
+      if (seen.has(line.itemId)) {
+        ctx.addIssue({
+          code: "custom",
+          message: "validation.storeCountDuplicate",
+          path: ["lines", index, "itemId"],
+        });
+      }
+      seen.add(line.itemId);
+    });
+  });
+
 export const storeImportQuerySchema = importQuerySchema.extend({
   warehouseId: z.string(required).pipe(z.uuid({ error: "validation.idInvalid" })),
 });
@@ -186,4 +256,8 @@ export type UpdateStoreItemNameInput = z.output<typeof updateStoreItemNameSchema
 export type UpdateStoreFactoryInput = z.output<typeof updateStoreFactorySchema>;
 export type ListStoreMovementsQuery = z.output<typeof listStoreMovementsQuerySchema>;
 export type CreateStoreMovementInput = z.output<typeof createStoreMovementSchema>;
+export type CreateStoreSupplierInput = z.output<typeof createStoreSupplierSchema>;
+export type UpdateStoreSupplierInput = z.output<typeof updateStoreSupplierSchema>;
+export type StoreReportQuery = z.output<typeof storeReportQuerySchema>;
+export type CreateStoreCountInput = z.output<typeof createStoreCountSchema>;
 export type StoreImportQuery = z.output<typeof storeImportQuerySchema>;

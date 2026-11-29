@@ -4,10 +4,41 @@ import { t } from "../../../core/i18n/index.js";
 import { actorOf, contextOf } from "../../../core/middleware/requestContext.js";
 import { CONTENT_TYPES } from "../../../shared/export/types.js";
 import { StoreImportService } from "../service/store-import.service.js";
+import { StoreItemNamesImportService } from "../service/store-item-names-import.service.js";
+import type { ImportQuery } from "../../../shared/import/index.js";
 import type { StoreImportQuery } from "../validators/store.validators.js";
 
 export class StoreImportController {
-  constructor(private readonly service = new StoreImportService()) {}
+  constructor(
+    private readonly service = new StoreImportService(),
+    private readonly names = new StoreItemNamesImportService(),
+  ) {}
+
+  // The items list's import: its template (English, like an export) and the upload.
+  itemNamesTemplate = async (_req: Request, res: Response): Promise<void> => {
+    const { fileName, bytes } = await this.names.template();
+    res.status(200);
+    res.setHeader("Content-Type", CONTENT_TYPES.xlsx);
+    res.setHeader("Content-Disposition", `attachment; filename="${fileName}"`);
+    res.setHeader("Content-Language", "en");
+    res.setHeader("Cache-Control", "private, no-store");
+    res.send(bytes);
+  };
+
+  itemNamesImport = async (req: Request, res: Response): Promise<void> => {
+    const { file } = req;
+    if (!file) {
+      throw new AppError(400, t(req.locale, "import.noFile"), "NO_FILE_PROVIDED");
+    }
+    const { dryRun } = req.validated.query as ImportQuery;
+    const { status, report } = await this.names.importFile(
+      actorOf(req),
+      { name: file.originalname, bytes: file.buffer },
+      dryRun,
+      contextOf(req),
+    );
+    res.status(status).json({ data: report });
+  };
 
   // The file is English, whatever the request asked for, like an export.
   template = async (req: Request, res: Response): Promise<void> => {

@@ -2,6 +2,7 @@ import { createApp } from "./app.js";
 import { env } from "./core/config/env.js";
 import { logger } from "./core/config/logger.js";
 import { prisma } from "./core/database/prisma.js";
+import { errorAlerts } from "./core/monitoring/errorAlerts.js";
 import { startSmallWorksAlertJob } from "./modules/notifications/index.js";
 
 const app = createApp();
@@ -43,6 +44,8 @@ async function shutdown(reason: string, exitCode: number): Promise<void> {
 
   try {
     alertJob?.stop();
+    // A crash's alert goes out before the process does.
+    await errorAlerts.flush();
     await closeServer();
     await prisma.$disconnect();
     process.exit(exitCode);
@@ -60,9 +63,11 @@ process.on("SIGTERM", () => {
 });
 process.on("unhandledRejection", (reason) => {
   logger.fatal({ err: reason }, "unhandled rejection");
+  errorAlerts.report({ kind: "unhandled rejection", err: reason });
   void shutdown("unhandledRejection", 1);
 });
 process.on("uncaughtException", (err) => {
   logger.fatal({ err }, "uncaught exception");
+  errorAlerts.report({ kind: "uncaught exception", err });
   void shutdown("uncaughtException", 1);
 });

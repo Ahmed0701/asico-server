@@ -8,11 +8,17 @@ import { requirePermission } from "../../../core/middleware/requirePermission.js
 import { validate } from "../../../core/middleware/validate.js";
 import { PERMISSIONS, type Permission } from "../../../shared/constants/permissions.js";
 import { idParams } from "../../../shared/validation/fields.js";
+import { importQuerySchema } from "../../../shared/import/index.js";
 import { StoreController } from "../controller/store.controller.js";
 import { StoreImportController } from "../controller/store-import.controller.js";
 import {
+  createStoreCountSchema,
   createStoreFactorySchema,
+  createStoreSupplierSchema,
+  updateStoreSupplierSchema,
   updateStoreFactorySchema,
+  villaIssueValueParams,
+  storeReportQuerySchema,
   createStoreItemNameSchema,
   updateStoreItemNameSchema,
   createStoreItemSchema,
@@ -70,6 +76,37 @@ storeRouter.delete(
 
 // The movements: every change of the stock, newest first. A POST receives, issues or corrects; a DELETE takes back an
 // item's last movement.
+// A stock count of a whole store: store:update, like a single count.
+storeRouter.post(
+  "/store/counts",
+  ...can(PERMISSIONS.STORE_UPDATE),
+  validate(createStoreCountSchema),
+  idempotent(),
+  controller.count,
+);
+
+// What the store issued to a villa, in value (read with the store).
+storeRouter.get(
+  "/store/villas/:villaId/value",
+  ...can(PERMISSIONS.STORE_READ),
+  validate(villaIssueValueParams, "params"),
+  controller.villaValue,
+);
+
+// The usage reports: what came in and went out in a period, by item or by villa.
+storeRouter.get(
+  "/store/reports/items",
+  ...can(PERMISSIONS.STORE_READ),
+  validate(storeReportQuerySchema, "query"),
+  controller.usageByItem,
+);
+storeRouter.get(
+  "/store/reports/villas",
+  ...can(PERMISSIONS.STORE_READ),
+  validate(storeReportQuerySchema, "query"),
+  controller.usageByVilla,
+);
+
 // The stores (Mutlaa, Khitan): every item has a stock in each.
 storeRouter.get("/store/warehouses", ...can(PERMISSIONS.STORE_READ), controller.warehouses);
 
@@ -89,6 +126,23 @@ storeRouter.post(
   receiveImportFile,
   idempotent({ required: true, fingerprint: importFingerprint }),
   importController.import,
+);
+
+// The items list's import (store:import, rate limited, the Idempotency-Key required).
+storeRouter.get(
+  "/store/item-names/import/template",
+  ...can(PERMISSIONS.STORE_IMPORT),
+  importRateLimiter,
+  importController.itemNamesTemplate,
+);
+storeRouter.post(
+  "/store/item-names/import",
+  ...can(PERMISSIONS.STORE_IMPORT),
+  importRateLimiter,
+  validate(importQuerySchema, "query"),
+  receiveImportFile,
+  idempotent({ required: true, fingerprint: importFingerprint }),
+  importController.itemNamesImport,
 );
 
 // The list of item names, by category: read with the store, added with store:create, deleted with store:delete.
@@ -112,6 +166,30 @@ storeRouter.delete(
   ...can(PERMISSIONS.STORE_DELETE),
   validate(idParams, "params"),
   controller.removeItemName,
+);
+
+// The suppliers the store buys from: read with the store, added with store:create, changed with store:update, deleted
+// with store:delete.
+storeRouter.get("/store/suppliers", ...can(PERMISSIONS.STORE_READ), controller.listSuppliers);
+storeRouter.post(
+  "/store/suppliers",
+  ...can(PERMISSIONS.STORE_CREATE),
+  validate(createStoreSupplierSchema),
+  idempotent(),
+  controller.createSupplier,
+);
+storeRouter.patch(
+  "/store/suppliers/:id",
+  ...can(PERMISSIONS.STORE_UPDATE),
+  validate(idParams, "params"),
+  validate(updateStoreSupplierSchema),
+  controller.updateSupplier,
+);
+storeRouter.delete(
+  "/store/suppliers/:id",
+  ...can(PERMISSIONS.STORE_DELETE),
+  validate(idParams, "params"),
+  controller.removeSupplier,
 );
 
 // The factories of the wires and the boxes: read with the store, added with store:create, deleted with store:delete.

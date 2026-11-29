@@ -26,6 +26,7 @@ export type AlertRunResult = {
     ownerNoteReminders: number;
     foremanMissionReminders: number;
     paymentsOverdue: number;
+    storeLowStock: number;
   };
   // The digest: notifications it listed, emails sent, and emails that failed (those are retried by the next run).
   digest: { notifications: number; sent: number; failed: number };
@@ -40,6 +41,7 @@ const NOTHING: AlertRunResult = {
     ownerNoteReminders: 0,
     foremanMissionReminders: 0,
     paymentsOverdue: 0,
+    storeLowStock: 0,
   },
   digest: { notifications: 0, sent: 0, failed: 0 },
 };
@@ -111,6 +113,14 @@ export class SmallWorksAlertsService {
         paymentsToRemind.length > 0 ? await this.repository.recipientIds(tx, PERMISSIONS.PAYMENTS_READ) : [],
         tx,
       );
+      // The store items low in some store: one reminder per item and day, seen by the admins and by who may read the store.
+      const lowToRemind = await this.repository.findLowStockToRemind(window.today, tx);
+      const storeLowStock = await this.repository.createLowStockNotifications(
+        lowToRemind,
+        window.today,
+        lowToRemind.length > 0 ? await this.repository.recipientIds(tx, PERMISSIONS.STORE_READ) : [],
+        tx,
+      );
       return {
         dueSoon: made.filter((one) => one.kind === "SMALL_WORK_DUE_SOON").length,
         overdue: made.filter((one) => one.kind === "SMALL_WORK_OVERDUE").length,
@@ -118,6 +128,7 @@ export class SmallWorksAlertsService {
         ownerNoteReminders,
         foremanMissionReminders,
         paymentsOverdue,
+        storeLowStock,
       };
     }, TRANSACTION);
     if (raised === null) {

@@ -11,6 +11,8 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 require_env_file
+# A failed backup tells the alert webhook (if set), not only the log.
+trap 'notify "backup FAILED at line $LINENO, see /opt/asico/backups/backup.log"' ERR
 umask 077
 
 daily="$BACKUP_DIR/daily"

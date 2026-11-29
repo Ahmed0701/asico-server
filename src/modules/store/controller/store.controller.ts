@@ -3,7 +3,11 @@ import { setVersionHeaders } from "../../../core/concurrency/version.js";
 import { actorOf, contextOf } from "../../../core/middleware/requestContext.js";
 import { StoreService } from "../service/store.service.js";
 import type {
+  CreateStoreCountInput,
   CreateStoreFactoryInput,
+  CreateStoreSupplierInput,
+  StoreReportQuery,
+  UpdateStoreSupplierInput,
   UpdateStoreFactoryInput,
   CreateStoreItemNameInput,
   UpdateStoreItemNameInput,
@@ -95,6 +99,49 @@ export class StoreController {
     res.status(204).end();
   };
 
+  villaValue = async (req: Request, res: Response): Promise<void> => {
+    const { villaId } = req.validated.params as { villaId: string };
+    res.status(200).json({ data: await this.service.villaIssueValue(villaId) });
+  };
+
+  usageByItem = async (req: Request, res: Response): Promise<void> => {
+    const query = req.validated.query as StoreReportQuery;
+    res.status(200).json({ data: await this.service.usageByItem(query) });
+  };
+
+  usageByVilla = async (req: Request, res: Response): Promise<void> => {
+    const query = req.validated.query as StoreReportQuery;
+    res.status(200).json({ data: await this.service.usageByVilla(query) });
+  };
+
+  listSuppliers = async (_req: Request, res: Response): Promise<void> => {
+    res.status(200).json({ data: await this.service.listSuppliers() });
+  };
+
+  createSupplier = async (req: Request, res: Response): Promise<void> => {
+    const supplier = await this.service.createSupplier(
+      actorOf(req),
+      req.body as CreateStoreSupplierInput,
+      contextOf(req),
+    );
+    res.status(201).json({ data: supplier });
+  };
+
+  updateSupplier = async (req: Request, res: Response): Promise<void> => {
+    const supplier = await this.service.updateSupplier(
+      actorOf(req),
+      idOf(req),
+      req.body as UpdateStoreSupplierInput,
+      contextOf(req),
+    );
+    res.status(200).json({ data: supplier });
+  };
+
+  removeSupplier = async (req: Request, res: Response): Promise<void> => {
+    await this.service.removeSupplier(actorOf(req), idOf(req), contextOf(req));
+    res.status(204).end();
+  };
+
   listFactories = async (_req: Request, res: Response): Promise<void> => {
     res.status(200).json({ data: await this.service.listFactories() });
   };
@@ -135,6 +182,11 @@ export class StoreController {
       contextOf(req),
     );
     res.status(201).json({ data: movement });
+  };
+
+  count = async (req: Request, res: Response): Promise<void> => {
+    const result = await this.service.count(actorOf(req), req.body as CreateStoreCountInput, contextOf(req));
+    res.status(201).json({ data: result });
   };
 
   undoMovement = async (req: Request, res: Response): Promise<void> => {

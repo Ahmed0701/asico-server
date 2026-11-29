@@ -16,7 +16,7 @@ import type { ListDailyReportsQuery } from "../../daily-reports/index.js";
 import type { ListOpenWorksQuery } from "../../open-works/index.js";
 import type { ListSiteReportsQuery } from "../../site-reports/index.js";
 import type { ListSmallWorksQuery } from "../../small-works/index.js";
-import type { ListStoreItemsQuery, ListStoreMovementsQuery } from "../../store/index.js";
+import type { ListStoreItemsQuery, ListStoreMovementsQuery, StoreReportQuery } from "../../store/index.js";
 import type { ListVillasQuery } from "../../villas/index.js";
 import type { MonthlyProgressQuery } from "../../monthly-progress/index.js";
 import { sendIfColumns } from "../../../shared/export/columns.js";
@@ -56,6 +56,16 @@ export class ExportsController {
   storeMovements = (req: Request, res: Response) =>
     this.send(req, res, (actor, ctx) =>
       this.service.storeMovementsExport(parsed<ListStoreMovementsQuery>(req), actor, ctx),
+    );
+
+  storeUsageItems = (req: Request, res: Response) =>
+    this.send(req, res, (actor, ctx) =>
+      this.service.storeUsageItemsExport(parsed<StoreReportQuery>(req), actor, ctx),
+    );
+
+  storeUsageVillas = (req: Request, res: Response) =>
+    this.send(req, res, (actor, ctx) =>
+      this.service.storeUsageVillasExport(parsed<StoreReportQuery>(req), actor, ctx),
     );
 
   smallWorks = (req: Request, res: Response) =>

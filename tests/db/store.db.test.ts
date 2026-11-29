@@ -20,6 +20,7 @@ vi.mock(
 
 import { createApp } from "../../src/app.js";
 import { signAccessToken } from "../../src/core/security/jwt.js";
+import { SmallWorksAlertsService } from "../../src/modules/notifications/service/small-works-alerts.service.js";
 
 describe.skipIf(!RUN)("the store on a real database (real HTTP, scratch schema)", () => {
   let scratch: ScratchDatabase;
@@ -302,7 +303,7 @@ describe.skipIf(!RUN)("the store on a real database (real HTTP, scratch schema)"
 
     // In Mutlaa, where the stock went: the box is low (5, minimum 10) and the gland is out of stock.
     const all = await admin().get(`/store/items?warehouseId=${stores.M}`);
-    expect(all.body.summary).toEqual({ itemCount: 3, lowCount: 1, outCount: 1 });
+    expect(all.body.summary).toEqual({ itemCount: 3, lowCount: 1, outCount: 1, valueMinor: 0 });
     expect(all.body.data.map((i: { name: string }) => i.name)).toEqual([
       "Box 3x3",
       "Gland",
@@ -317,9 +318,9 @@ describe.skipIf(!RUN)("the store on a real database (real HTTP, scratch schema)"
     // In any store: Khitan has none of the wire, so it is low there too (its minimum is in each store).
     const anyStore = await admin().get("/store/items?low=true");
     expect(anyStore.body.data.map((i: { name: string }) => i.name)).toEqual(["Box 3x3", "Wire 2mm"]);
-    expect(anyStore.body.summary).toEqual({ itemCount: 3, lowCount: 2, outCount: 1 });
+    expect(anyStore.body.summary).toEqual({ itemCount: 3, lowCount: 2, outCount: 1, valueMinor: 0 });
     const khitan = await admin().get(`/store/items?warehouseId=${stores.K}`);
-    expect(khitan.body.summary).toEqual({ itemCount: 3, lowCount: 2, outCount: 3 });
+    expect(khitan.body.summary).toEqual({ itemCount: 3, lowCount: 2, outCount: 3, valueMinor: 0 });
     expect((await admin().get("/store/items?category=WIRE")).body.data).toHaveLength(1);
     expect((await admin().get("/store/items?search=box&active=true")).body.data).toHaveLength(1);
     const byStock = await admin().get(`/store/items?sort=quantity:desc&warehouseId=${stores.M}`);
@@ -412,16 +413,16 @@ describe.skipIf(!RUN)("the store on a real database (real HTTP, scratch schema)"
     );
     expect((await admin().post("/store/factories").send({ name: "X", category: "OTHER" })).status).toBe(400);
 
-    const added = await admin().post("/store/factories").send({ name: "Al Babtain Boxes", category: "BOX" });
+    // Only a wire has a factory: a box factory is not added any more.
+    expect(
+      (await admin().post("/store/factories").send({ name: "Al Babtain Boxes", category: "BOX" })).status,
+    ).toBe(400);
+    const added = await admin().post("/store/factories").send({ name: "Al Babtain Wires", category: "WIRE" });
     expect(added.status).toBe(201);
-    expect(added.body.data).toMatchObject({ name: "Al Babtain Boxes", category: "BOX", itemCount: 0 });
-    const taken = await admin().post("/store/factories").send({ name: "al babtain BOXES", category: "BOX" });
+    expect(added.body.data).toMatchObject({ name: "Al Babtain Wires", category: "WIRE", itemCount: 0 });
+    const taken = await admin().post("/store/factories").send({ name: "al babtain WIRES", category: "WIRE" });
     expect(taken.status).toBe(409);
     expect(taken.body.code).toBe("STORE_FACTORY_NAME_TAKEN");
-    // The same name is free in the other category.
-    expect(
-      (await admin().post("/store/factories").send({ name: "Al Babtain Boxes", category: "WIRE" })).status,
-    ).toBe(201);
 
     const wireFactory = await admin()
       .post("/store/factories")
@@ -431,7 +432,7 @@ describe.skipIf(!RUN)("the store on a real database (real HTTP, scratch schema)"
     expect(inUse.status).toBe(409);
     expect(inUse.body.code).toBe("STORE_FACTORY_IN_USE");
 
-    const spare = await admin().post("/store/factories").send({ name: "Spare", category: "BOX" });
+    const spare = await admin().post("/store/factories").send({ name: "Spare", category: "WIRE" });
     expect((await as("keeper").delete(`/store/factories/${spare.body.data.id}`)).status).toBe(403);
     expect((await admin().delete(`/store/factories/${spare.body.data.id}`)).status).toBe(204);
     expect((await admin().delete(`/store/factories/${spare.body.data.id}`)).status).toBe(404);
@@ -441,6 +442,113 @@ describe.skipIf(!RUN)("the store on a real database (real HTTP, scratch schema)"
       ])
     ).rows.map((row: { action: string }) => row.action);
     expect(actions).toEqual(["store_factory.create", "store_factory.delete"]);
+  });
+
+  it("reports the usage in a period, by item and by villa, at the price each movement was made at", async () => {
+    const villa = await newVilla();
+    const priced = await newItem({ unitPriceMinor: 2000 });
+    const unpriced = await newItem();
+    expect(
+      (await move({ itemId: priced.id, kind: "RECEIVE", quantity: 10, movedOn: "2031-03-02" })).status,
+    ).toBe(201);
+    expect(
+      (await move({ itemId: priced.id, kind: "ISSUE", quantity: 4, villaId: villa, movedOn: "2031-03-05" }))
+        .status,
+    ).toBe(201);
+    expect(
+      (await move({ itemId: unpriced.id, kind: "RECEIVE", quantity: 3, movedOn: "2031-03-06" })).status,
+    ).toBe(201);
+    expect(
+      (await move({ itemId: unpriced.id, kind: "ISSUE", quantity: 1, villaId: villa, movedOn: "2031-03-07" }))
+        .status,
+    ).toBe(201);
+    // Outside the period: not counted.
+    expect(
+      (await move({ itemId: priced.id, kind: "ISSUE", quantity: 1, villaId: villa, movedOn: "2031-04-01" }))
+        .status,
+    ).toBe(201);
+
+    const period = "from=2031-03-01&to=2031-03-31";
+    const items = await admin().get(`/store/reports/items?${period}&warehouseId=${stores.M}`);
+    expect(items.status, JSON.stringify(items.body)).toBe(200);
+    const rows = items.body.data as { itemId: string }[];
+    expect(rows.find((row) => row.itemId === priced.id)).toMatchObject({
+      received: 10,
+      issued: 4,
+      receivedValueMinor: 20000,
+      issuedValueMinor: 8000,
+      unpriced: 0,
+    });
+    expect(rows.find((row) => row.itemId === unpriced.id)).toMatchObject({
+      received: 3,
+      issued: 1,
+      issuedValueMinor: 0,
+      unpriced: 2,
+    });
+    // The most issued value first.
+    expect(rows.findIndex((row) => row.itemId === priced.id)).toBeLessThan(
+      rows.findIndex((row) => row.itemId === unpriced.id),
+    );
+
+    const villas = await admin().get(`/store/reports/villas?${period}`);
+    expect(villas.status).toBe(200);
+    expect(villas.body.data.find((row: { villaId: string }) => row.villaId === villa)).toMatchObject({
+      issues: 2,
+      issuedValueMinor: 8000,
+      unpriced: 1,
+    });
+    // The other store had none of it.
+    const khitan = await admin().get(`/store/reports/items?${period}&warehouseId=${stores.K}`);
+    expect(khitan.body.data.some((row: { itemId: string }) => row.itemId === priced.id)).toBe(false);
+    expect((await admin().get("/store/reports/items?from=nope")).status).toBe(400);
+    expect((await as(null).get("/store/reports/villas")).status).toBe(401);
+  });
+
+  it("keeps a suppliers list, names a receipt's supplier, and keeps its name when the supplier is deleted", async () => {
+    const added = await admin()
+      .post("/store/suppliers")
+      .send({ name: "Al Mulla Trading", phone: "99887766" });
+    expect(added.status, JSON.stringify(added.body)).toBe(201);
+    expect(added.body.data).toMatchObject({
+      name: "Al Mulla Trading",
+      phone: "99887766",
+      notes: null,
+      receiptCount: 0,
+    });
+    const supplierId = added.body.data.id as string;
+    const taken = await admin().post("/store/suppliers").send({ name: "al mulla TRADING" });
+    expect(taken.status).toBe(409);
+    expect(taken.body.code).toBe("STORE_SUPPLIER_NAME_TAKEN");
+    expect((await as("keeper").post("/store/suppliers").send({ name: "No" })).status).toBe(403);
+
+    const renamed = await admin().patch(`/store/suppliers/${supplierId}`).send({ notes: "Cables" });
+    expect(renamed.status).toBe(200);
+    expect(renamed.body.data).toMatchObject({ name: "Al Mulla Trading", notes: "Cables" });
+
+    const item = await newItem();
+    const receipt = await move({ itemId: item.id, kind: "RECEIVE", quantity: 10, supplierId });
+    expect(receipt.status, JSON.stringify(receipt.body)).toBe(201);
+    expect(receipt.body.data.supplier).toEqual({ id: supplierId, name: "Al Mulla Trading" });
+    expect(receipt.body.data.party).toBe("Al Mulla Trading");
+    const wrongKind = await move({ itemId: item.id, kind: "ADJUST", quantity: 3, supplierId });
+    expect(wrongKind.status).toBe(400);
+    const unknown = await move({ itemId: item.id, kind: "RECEIVE", quantity: 1, supplierId: randomUUID() });
+    expect(unknown.status).toBe(404);
+    expect(unknown.body.code).toBe("STORE_SUPPLIER_NOT_FOUND");
+
+    const list = await admin().get("/store/suppliers");
+    expect(list.body.data.find((s: { id: string }) => s.id === supplierId).receiptCount).toBe(1);
+
+    expect((await admin().delete(`/store/suppliers/${supplierId}`)).status).toBe(204);
+    expect((await admin().delete(`/store/suppliers/${supplierId}`)).status).toBe(404);
+    const kept = await one(`SELECT "supplierId", "party" FROM "StoreMovement" WHERE "id" = $1`, [
+      receipt.body.data.id,
+    ]);
+    expect(kept).toEqual({ supplierId: null, party: "Al Mulla Trading" });
+    const actions = (
+      await q(`SELECT "action" FROM "AuditLog" WHERE "entityId" = $1 ORDER BY "createdAt"`, [supplierId])
+    ).rows.map((row: { action: string }) => row.action);
+    expect(actions).toEqual(["store_supplier.create", "store_supplier.update", "store_supplier.delete"]);
   });
 
   it("gives a wire one of the wire factories, and a box or anything else none", async () => {
@@ -807,5 +915,178 @@ describe.skipIf(!RUN)("the store on a real database (real HTTP, scratch schema)"
     expect(options.find((o: { id: string }) => o.id === gland.id).factory).toBeNull();
     const moves = (await admin().get(`/store/movements?itemId=${wire.id}`)).body.data;
     expect(moves[0].item.factory).toMatchObject({ name: "KWT Wires" });
+  });
+
+  it("imports the items list from a spreadsheet, checking every row first", async () => {
+    const workbook = async (rows: (string | number | null)[][]) => {
+      const book = new ExcelJS.Workbook();
+      const sheet = book.addWorksheet("Items");
+      sheet.addRow(["Item", "Category", "Factory", "Unit"]);
+      for (const row of rows) sheet.addRow(row);
+      return Buffer.from(await book.xlsx.writeBuffer());
+    };
+    const upload = (file: Buffer, dryRun = false, who = "admin") =>
+      as(who)
+        .post(`/store/item-names/import?dryRun=${dryRun}`)
+        .set("Idempotency-Key", randomUUID())
+        .attach("file", file, {
+          filename: "items.xlsx",
+          contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        });
+    await admin().post("/store/item-names").send({ name: "Gland 20mm", category: "OTHER" });
+
+    expect((await admin().get("/store/item-names/import/template")).status).toBe(200);
+    expect((await upload(await workbook([["X", "Other", null, null]]), false, "keeper")).status).toBe(403);
+
+    const bad = await upload(
+      await workbook([
+        ["Cable 1.5mm Red", "Wire", null, "Roll"],
+        ["Cable 2.5mm Red", "Wire", "Nobody Wires", "Roll"],
+        ["Box 4x4", "Box", "KWT Wires", null],
+        ["gland 20MM", "Other", null, null],
+        ["Tape", "Other", null, null],
+        ["tape", "Other", null, null],
+      ]),
+    );
+    expect(bad.status).toBe(422);
+    expect(
+      bad.body.data.errors.map((e: { row: number; column: string; code: string }) => [
+        e.row,
+        e.column,
+        e.code,
+      ]),
+    ).toEqual([
+      [2, "Factory", "REQUIRED"],
+      [3, "Factory", "REFERENCE_NOT_FOUND"],
+      [4, "Factory", "INVALID_VALUE"],
+      [5, "Item", "DUPLICATE_EXISTING"],
+      [7, "Item", "DUPLICATE_IN_FILE"],
+    ]);
+
+    const good = await workbook([
+      ["Cable 1.5mm Red", "Wire", "gulf wires", "Roll"],
+      ["Box 4x4", "Box", null, null],
+    ]);
+    expect((await upload(good, true)).body.data).toMatchObject({ ok: true, total: 2, imported: 0 });
+    const done = await upload(good);
+    expect(done.status).toBe(201);
+    expect(done.body.data).toMatchObject({ ok: true, imported: 2 });
+    const listed = (await admin().get("/store/item-names")).body.data;
+    expect(listed.find((n: { name: string }) => n.name === "Cable 1.5mm Red")).toMatchObject({
+      category: "WIRE",
+      unit: "Roll",
+      factory: { name: "Gulf Wires" },
+    });
+    expect(listed.find((n: { name: string }) => n.name === "Box 4x4")).toMatchObject({
+      factory: null,
+      unit: "Pcs",
+    });
+  });
+
+  it("reminds who may read the store, once a day, of an item low in a store, until it is restocked", async () => {
+    const item = await newItem({ name: "Cable 300mm Blue", minQuantity: 10, openingQuantity: 4 });
+    const silent = { info: () => {}, warn: () => {}, error: () => {} } as never;
+    const mailer = () => ({ send: async () => {} }) as never;
+    const alerts = new SmallWorksAlertsService(undefined, undefined, undefined, mailer, silent);
+
+    const first = await alerts.run();
+    expect(first.raised.storeLowStock).toBeGreaterThanOrEqual(1);
+    expect((await alerts.run()).raised.storeLowStock).toBe(0);
+
+    const find = async (who: string) =>
+      (await as(who).get("/notifications?limit=100")).body.data.find(
+        (n: { entity: { type: string; id: string } }) =>
+          n.entity.type === "STORE_ITEM" && n.entity.id === item.id,
+      );
+    const seen = await find("reader");
+    expect(seen).toMatchObject({ kind: "STORE_LOW_STOCK" });
+    expect(seen.body.en).toBe("Cable 300mm Blue is low: Mutlaa 4, Khitan 0 (minimum 10 m)");
+    expect(await find("none")).toBeUndefined();
+
+    // Restocked in both stores: no longer low anywhere, so the reminder leaves the list.
+    await move({ itemId: item.id, kind: "RECEIVE", quantity: 20 });
+    await move({ itemId: item.id, warehouseId: stores.K, kind: "RECEIVE", quantity: 20 });
+    expect(await find("reader")).toBeUndefined();
+  });
+
+  it("counts a whole store in one go: corrects every item that differs, leaves the rest, and refuses a bad sheet", async () => {
+    const a = await newItem({ name: "Count A", openingQuantity: 10 });
+    const b = await newItem({ name: "Count B", openingQuantity: 5 });
+    const c = await newItem({ name: "Count C", category: "OTHER" });
+    const count = (body: object, who = "admin") => as(who).post("/store/counts").send(body);
+
+    expect(
+      (await count({ warehouseId: stores.M, lines: [{ itemId: a.id, counted: 1 }] }, "reader")).status,
+    ).toBe(403);
+    expect((await count({ warehouseId: stores.M, lines: [] })).status).toBe(400);
+    expect(
+      (
+        await count({
+          warehouseId: stores.M,
+          lines: [
+            { itemId: a.id, counted: 1 },
+            { itemId: a.id, counted: 2 },
+          ],
+        })
+      ).status,
+    ).toBe(400);
+
+    const done = await count(
+      {
+        warehouseId: stores.M,
+        note: "November count",
+        lines: [
+          { itemId: a.id, counted: 8 },
+          { itemId: b.id, counted: 5 },
+          { itemId: c.id, counted: 3 },
+        ],
+      },
+      "keeper",
+    );
+    expect(done.status).toBe(201);
+    expect(done.body.data).toEqual({ adjusted: 2, unchanged: 1 });
+    expect([await stockOf(a.id), await stockOf(b.id), await stockOf(c.id)]).toEqual([8, 5, 3]);
+    const moves = (await admin().get(`/store/movements?itemId=${a.id}`)).body.data;
+    expect(moves[0]).toMatchObject({ kind: "ADJUST", change: -2, note: "November count" });
+    // Khitan was not counted: nothing changed there.
+    expect(await stockOf(a.id, "K")).toBe(0);
+
+    // One line that cannot be saved (an item that does not exist) saves nothing.
+    const refused = await count({
+      warehouseId: stores.M,
+      lines: [
+        { itemId: a.id, counted: 1 },
+        { itemId: randomUUID(), counted: 1 },
+      ],
+    });
+    expect(refused.status).toBe(404);
+    expect(await stockOf(a.id)).toBe(8);
+  });
+
+  it("prices an item, values its stock and each movement at the price it was made at, and adds up a villa's issues", async () => {
+    const villa = await newVilla();
+    const item = await newItem({ name: "Priced Cable", unitPriceMinor: 1500, openingQuantity: 10 });
+    expect(item).toMatchObject({ unitPriceMinor: 1500, valueMinor: 15000 });
+    expect(
+      (
+        await admin()
+          .post("/store/items")
+          .send({ name: "Bad price", category: "OTHER", unit: "Pcs", unitPriceMinor: -1 })
+      ).status,
+    ).toBe(400);
+
+    const issue = await move({ itemId: item.id, kind: "ISSUE", quantity: 2, villaId: villa });
+    expect(issue.body.data).toMatchObject({ unitPriceMinor: 1500, valueMinor: 3000 });
+
+    // A new price values the stock from now on; the issue keeps the price it was made at.
+    await admin().patch(`/store/items/${item.id}`).send({ unitPriceMinor: 2000 });
+    await move({ itemId: item.id, kind: "ISSUE", quantity: 1, villaId: villa });
+    const value = await admin().get(`/store/villas/${villa}/value`);
+    expect(value.body.data).toEqual({ valueMinor: 5000, unpriced: 0 });
+    expect((await as("none").get(`/store/villas/${villa}/value`)).status).toBe(403);
+
+    const listed = await admin().get(`/store/items?warehouseId=${stores.M}&search=Priced`);
+    expect(listed.body.data[0]).toMatchObject({ quantity: 7, valueMinor: 14000 });
+    expect(listed.body.summary.valueMinor).toBeGreaterThanOrEqual(14000);
   });
 });

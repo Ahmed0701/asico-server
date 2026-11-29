@@ -1741,6 +1741,8 @@ The company store: wires, boxes and other materials, with the stock of each. The
 | `factory`        | `{ id: string; name: string } \| null` | Where a wire comes from; null for a box or anything else, or an item added before factories existed.            |
 | `quantity`       | `number`                               | The stock in the store the list asked for (`warehouseId`), or in all the stores together; two decimals at most. |
 | `minQuantity`    | `number \| null`                       | The minimum; at or below it the item is low. Null: no minimum.                                                  |
+| `unitPriceMinor` | `number                                | null`                                                                                                           | The price of one unit, KWD fils; null when not priced.   |
+| `valueMinor`     | `number                                | null`                                                                                                           | `quantity` at the price, KWD fils; null when not priced. |
 | `low`            | `boolean`                              | Low in the store the list asked for, or in any store.                                                           |
 | `stocks`         | `StoreStockDto[]`                      | Its stock in every store, in the stores' order.                                                                 |
 | `active`         | `boolean`                              | False: kept for its history, no longer moved.                                                                   |
@@ -1800,6 +1802,39 @@ The items reference list, so adding an item picks it from the list (its name, ca
 | `quantity`  | `number`            | The item's stock there (0 when it has none).           |
 | `low`       | `boolean`           | Active, with a minimum, and this stock at or below it. |
 
+#### `StoreSupplierDto`
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `id` | `string` | uuid |
+| `name` | `string` | Up to 120 characters, unique whatever its case. |
+| `phone` | `string \| null` | |
+| `notes` | `string \| null` | |
+| `receiptCount` | `number` | How many receipts name it. |
+| `createdAt` | `string` | ISO 8601 instant, UTC. |
+
+`GET /store/suppliers` answers `{ data: StoreSupplierDto[] }`, by name. A deleted supplier's receipts stay, with its name in `party`.
+
+**Add a supplier** `POST /store/suppliers`
+
+<!-- body: createStoreSupplierSchema -->
+
+| Field | Required | Type | Notes |
+| --- | --- | --- | --- |
+| `name` | Yes | string, min 1, max 120 | Unique whatever its case. |
+| `phone` | No | text, up to 40 characters, or `null`/empty | |
+| `notes` | No | text, up to 1,000 characters, or `null`/empty | |
+
+**Change a supplier** `PATCH /store/suppliers/:id` (`store:update`): only the fields sent.
+
+<!-- body: updateStoreSupplierSchema -->
+
+| Field | Required | Type | Notes |
+| --- | --- | --- | --- |
+| `name` | No | string, min 1, max 120 | Unique whatever its case. |
+| `phone` | No | text, up to 40 characters, or `null`/empty | |
+| `notes` | No | text, up to 1,000 characters, or `null`/empty | |
+
 #### `StoreFactoryDto`
 
 | Field       | Type                   | Notes                                                              |
@@ -1819,7 +1854,7 @@ The items reference list, so adding an item picks it from the list (its name, ca
 | Field      | Required | Type                  | Notes |
 | ---------- | -------- | --------------------- | ----- |
 | `name`     | Yes      | string, min 1, max 80 |       |
-| `category` | Yes      | `WIRE`, `BOX`         |       |
+| `category` | Yes      | `WIRE`                |       |
 
 **Rename a factory** `PATCH /store/factories/:id` (`store:update`): its category stays.
 
@@ -1835,32 +1870,36 @@ The items reference list, so adding an item picks it from the list (its name, ca
 
 #### `StoreSummaryDto`
 
-| Field       | Type     | Notes                                   |
-| ----------- | -------- | --------------------------------------- |
-| `itemCount` | `number` | Active items.                           |
-| `lowCount`  | `number` | Active items at or below their minimum. |
-| `outCount`  | `number` | Active items with no stock.             |
+| Field        | Type     | Notes                                                                                             |
+| ------------ | -------- | ------------------------------------------------------------------------------------------------- |
+| `itemCount`  | `number` | Active items.                                                                                     |
+| `lowCount`   | `number` | Active items at or below their minimum.                                                           |
+| `outCount`   | `number` | Active items with no stock.                                                                       |
+| `valueMinor` | `number` | The value of the stock at the items' prices, KWD fils (an item with no price counts for nothing). |
 
 #### `StoreMovementDto`
 
-| Field          | Type                                                                                                           | Notes                                                                                            |
-| -------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `id`           | `string`                                                                                                       | uuid                                                                                             |
-| `item`         | `{ id: string; name: string; unit: string; category: StoreCategoryValue; factory: { id: string; name: string } | null }`                                                                                          | The item moved, with a wire's factory. |
-| `warehouse`    | `StoreWarehouseDto`                                                                                            | The store whose stock it changed.                                                                |
-| `kind`         | `StoreMovementKindValue`                                                                                       | `RECEIVE`, `ISSUE`, `ADJUST` or `TRANSFER`.                                                      |
-| `change`       | `number`                                                                                                       | Signed: more than zero came in, less than zero went out.                                         |
-| `quantity`     | `number`                                                                                                       | The size of the change, never negative.                                                          |
-| `balanceAfter` | `number`                                                                                                       | The store's stock right after it.                                                                |
-| `transfer`     | `{ id: string; warehouse: StoreWarehouseDto } \| null`                                                         | For a transfer, the other store; null otherwise.                                                 |
-| `villa`        | `{ id: string; villaNumber: string } \| null`                                                                  | The villa an issue went to; null otherwise, or when the villa was deleted.                       |
-| `party`        | `string \| null`                                                                                               | The supplier of a receipt, or the person an issue went to.                                       |
-| `reference`    | `string \| null`                                                                                               | An invoice or delivery note number, up to 60 characters.                                         |
-| `note`         | `string \| null`                                                                                               | Up to 1,000 characters.                                                                          |
-| `movedOn`      | `string`                                                                                                       | YYYY-MM-DD, the day it happened.                                                                 |
-| `createdBy`    | `{ id: string; name: string } \| null`                                                                         | Who recorded it; null for a user who has since been deleted.                                     |
-| `createdAt`    | `string`                                                                                                       | ISO 8601 instant, UTC, when it was recorded.                                                     |
-| `latest`       | `boolean`                                                                                                      | The item's last movement in its store (for a transfer, in both): the one that can be taken back. |
+| Field            | Type                                                                                                           | Notes                                                                                            |
+| ---------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `id`             | `string`                                                                                                       | uuid                                                                                             |
+| `item`           | `{ id: string; name: string; unit: string; category: StoreCategoryValue; factory: { id: string; name: string } | null }`                                                                                          | The item moved, with a wire's factory.                                    |
+| `warehouse`      | `StoreWarehouseDto`                                                                                            | The store whose stock it changed.                                                                |
+| `kind`           | `StoreMovementKindValue`                                                                                       | `RECEIVE`, `ISSUE`, `ADJUST` or `TRANSFER`.                                                      |
+| `change`         | `number`                                                                                                       | Signed: more than zero came in, less than zero went out.                                         |
+| `quantity`       | `number`                                                                                                       | The size of the change, never negative.                                                          |
+| `balanceAfter`   | `number`                                                                                                       | The store's stock right after it.                                                                |
+| `unitPriceMinor` | `number                                                                                                        | null`                                                                                            | The item's price when it was made, KWD fils; null when the item had none. |
+| `valueMinor`     | `number                                                                                                        | null`                                                                                            | Its quantity at that price, KWD fils.                                     |
+| `transfer`       | `{ id: string; warehouse: StoreWarehouseDto } \| null`                                                         | For a transfer, the other store; null otherwise.                                                 |
+| `villa`          | `{ id: string; villaNumber: string } \| null`                                                                  | The villa an issue went to; null otherwise, or when the villa was deleted.                       |
+| `supplier` | `{ id: string; name: string } \| null` | The supplier a receipt came from; null otherwise, or when the supplier was deleted (its name stays in `party`). |
+| `party`          | `string \| null`                                                                                               | The supplier of a receipt, or the person an issue went to.                                       |
+| `reference`      | `string \| null`                                                                                               | An invoice or delivery note number, up to 60 characters.                                         |
+| `note`           | `string \| null`                                                                                               | Up to 1,000 characters.                                                                          |
+| `movedOn`        | `string`                                                                                                       | YYYY-MM-DD, the day it happened.                                                                 |
+| `createdBy`      | `{ id: string; name: string } \| null`                                                                         | Who recorded it; null for a user who has since been deleted.                                     |
+| `createdAt`      | `string`                                                                                                       | ISO 8601 instant, UTC, when it was recorded.                                                     |
+| `latest`         | `boolean`                                                                                                      | The item's last movement in its store (for a transfer, in both): the one that can be taken back. |
 
 **Categories**
 
@@ -1906,6 +1945,7 @@ The items reference list, so adding an item picks it from the list (its name, ca
 | `category`           | Yes      | `WIRE`, `BOX`, `OTHER`                        |                                                                                |
 | `unit`               | Yes      | string, min 1, max 20                         |                                                                                |
 | `minQuantity`        | No       | number, 0 or more, two decimals, or `null`    |                                                                                |
+| `unitPriceMinor`     | No       | integer, 0 or more, or `null`                 | The price of one unit, KWD fils.                                               |
 | `factoryId`          | No       | uuid or `null`                                | Needed for a wire: one of the wire factories. None for a box or anything else. |
 | `notes`              | No       | text, up to 1,000 characters, or `null`/empty |                                                                                |
 | `openingQuantity`    | No       | number, 0 or more, two decimals               | The stock already there, recorded as a first receipt.                          |
@@ -1915,15 +1955,16 @@ The items reference list, so adding an item picks it from the list (its name, ca
 
 <!-- body: updateStoreItemSchema -->
 
-| Field         | Required | Type                                          | Notes                                                                          |
-| ------------- | -------- | --------------------------------------------- | ------------------------------------------------------------------------------ |
-| `name`        | No       | string, min 1, max 120                        |                                                                                |
-| `category`    | No       | `WIRE`, `BOX`, `OTHER`                        |                                                                                |
-| `unit`        | No       | string, min 1, max 20                         |                                                                                |
-| `minQuantity` | No       | number, 0 or more, two decimals, or `null`    |                                                                                |
-| `factoryId`   | No       | uuid or `null`                                | Needed for a wire: one of the wire factories. None for a box or anything else. |
-| `notes`       | No       | text, up to 1,000 characters, or `null`/empty |                                                                                |
-| `active`      | No       | boolean                                       | `false` deactivates.                                                           |
+| Field            | Required | Type                                          | Notes                                                                          |
+| ---------------- | -------- | --------------------------------------------- | ------------------------------------------------------------------------------ |
+| `name`           | No       | string, min 1, max 120                        |                                                                                |
+| `category`       | No       | `WIRE`, `BOX`, `OTHER`                        |                                                                                |
+| `unit`           | No       | string, min 1, max 20                         |                                                                                |
+| `minQuantity`    | No       | number, 0 or more, two decimals, or `null`    |                                                                                |
+| `unitPriceMinor` | No       | integer, 0 or more, or `null`                 | A new price values the stock from now on; past movements keep theirs.          |
+| `factoryId`      | No       | uuid or `null`                                | Needed for a wire: one of the wire factories. None for a box or anything else. |
+| `notes`          | No       | text, up to 1,000 characters, or `null`/empty |                                                                                |
+| `active`         | No       | boolean                                       | `false` deactivates.                                                           |
 
 **List the movements** `GET /store/movements`
 
@@ -1954,17 +1995,65 @@ The items reference list, so adding an item picks it from the list (its name, ca
 | `quantity`      | Yes      | number, two decimals                          | `RECEIVE`, `ISSUE`, `TRANSFER`: how much, more than zero. `ADJUST`: the count, 0 or more. |
 | `villaId`       | No       | uuid or `null`                                | Only for an `ISSUE`. An issue needs `villaId` or `party`.                                 |
 | `party`         | No       | text, up to 120 characters, or `null`/empty   | The supplier, or who received it.                                                         |
+| `supplierId` | No | uuid or `null` | Only for a `RECEIVE`: a supplier from the list. Its name goes in `party` unless `party` is sent. |
 | `reference`     | No       | text, up to 60 characters, or `null`/empty    |                                                                                           |
 | `note`          | No       | text, up to 1,000 characters, or `null`/empty |                                                                                           |
 | `movedOn`       | No       | date `YYYY-MM-DD`                             | Default today, in `APP_TIMEZONE`.                                                         |
 
+`GET /store/villas/:villaId/value` (`store:read`) answers `{ data: { valueMinor, unpriced } }`: what the store issued to the villa, at the price each issue was made at (KWD fils), and how many of those issues had no price.
+
+**Usage reports** (`store:read`): `GET /store/reports/items` answers `{ data: StoreUsageItemDto[] }` (the items received or issued in the period, most issued value first) and `GET /store/reports/villas` answers `{ data: StoreUsageVillaDto[] }` (the villas issued to, most value first). Values are at the price each movement was made at; a movement without a price is counted in `unpriced` and not in the value.
+
+<!-- query: storeReportQuerySchema -->
+
+| Parameter | Type | Notes |
+| --- | --- | --- |
+| `warehouseId` | uuid | One store; missing: both. |
+| `from` | date `YYYY-MM-DD` | Moved on or after this day. |
+| `to` | date `YYYY-MM-DD` | Moved on or before this day. |
+
+#### `StoreUsageItemDto`
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `itemId` | `string` | uuid |
+| `name` | `string` | |
+| `unit` | `string` | |
+| `factory` | `string \| null` | A wire's factory. |
+| `received` | `number` | Received in the period. |
+| `issued` | `number` | Issued in the period. |
+| `receivedValueMinor` | `number` | KWD fils. |
+| `issuedValueMinor` | `number` | KWD fils. |
+| `unpriced` | `number` | Movements without a price. |
+
+#### `StoreUsageVillaDto`
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `villaId` | `string` | uuid |
+| `villaNumber` | `string` | |
+| `issues` | `number` | Issues to the villa in the period. |
+| `issuedValueMinor` | `number` | KWD fils. |
+| `unpriced` | `number` | Issues without a price. |
+
+**Count a whole store** `POST /store/counts` (`store:update`) answers `201 { data: { adjusted, unchanged } }`: every item whose stock in the store differs from what was counted gets a count movement (`ADJUST`), the others are left; all in one transaction.
+
+<!-- body: createStoreCountSchema -->
+
+| Field         | Required | Type                                                              | Notes                               |
+| ------------- | -------- | ----------------------------------------------------------------- | ----------------------------------- |
+| `warehouseId` | Yes      | uuid                                                              | The store counted.                  |
+| `movedOn`     | No       | date `YYYY-MM-DD`                                                 | Default today, in `APP_TIMEZONE`.   |
+| `note`        | No       | text, up to 1,000 characters, or `null`/empty                     | Default "Stock count".              |
+| `lines`       | Yes      | `{ itemId: uuid; counted: number }[]`, 1 to 5,000, each item once | `counted`: 0 or more, two decimals. |
+
 <!-- modules: store -->
 
-**Errors:** `NO_FILE_PROVIDED`, `STORE_ADJUST_NO_CHANGE`, `STORE_FACTORY_IN_USE`, `STORE_FACTORY_NAME_TAKEN`, `STORE_FACTORY_NOT_FOUND`, `STORE_FACTORY_REQUIRED`, `STORE_FACTORY_WRONG_CATEGORY`, `STORE_ITEM_HAS_MOVEMENTS`, `STORE_ITEM_INACTIVE`, `STORE_ITEM_NAME_TAKEN`, `STORE_ITEM_NOT_FOUND`, `STORE_LIST_NAME_NOT_FOUND`, `STORE_LIST_NAME_TAKEN`, `STORE_MOVEMENT_NOT_FOUND`, `STORE_MOVEMENT_NOT_LATEST`, `STORE_STOCK_INSUFFICIENT`, `STORE_WAREHOUSE_NOT_FOUND`, `VILLA_NOT_FOUND`
+**Errors:** `NO_FILE_PROVIDED`, `STORE_ADJUST_NO_CHANGE`, `STORE_FACTORY_IN_USE`, `STORE_FACTORY_NAME_TAKEN`, `STORE_FACTORY_NOT_FOUND`, `STORE_FACTORY_REQUIRED`, `STORE_FACTORY_WRONG_CATEGORY`, `STORE_ITEM_HAS_MOVEMENTS`, `STORE_ITEM_INACTIVE`, `STORE_ITEM_NAME_TAKEN`, `STORE_ITEM_NOT_FOUND`, `STORE_LIST_NAME_NOT_FOUND`, `STORE_LIST_NAME_TAKEN`, `STORE_MOVEMENT_NOT_FOUND`, `STORE_MOVEMENT_NOT_LATEST`, `STORE_STOCK_INSUFFICIENT`, `STORE_SUPPLIER_NAME_TAKEN`, `STORE_SUPPLIER_NOT_FOUND`, `STORE_WAREHOUSE_NOT_FOUND`, `VILLA_NOT_FOUND`
 
 ## Notifications
 
-What the server raises for the signed-in user. There are six kinds: two about a small work, `SMALL_WORK_DUE_SOON` (a pending work entered its last hours before the deadline) and `SMALL_WORK_OVERDUE` (a pending work passed its deadline), one about an open work, `OPEN_WORK_OVERDUE` (an open work that is not done passed its end date, in `APP_TIMEZONE`), and `OWNER_NOTE_REMINDER`: once a day (in `APP_TIMEZONE`) for every owner note not checked as done, to every active administrator and every active user with `owner-notes:read`. `FOREMAN_MISSION_REMINDER` is the same for every foreman mission not checked as done, to the users with `foreman-missions:read`. `PAYMENT_OVERDUE` comes once a day for every pending payment to a contractor past its due date, to the users with `payments:read`, until it is marked paid. Owner note, foreman mission and payment reminders are in the app only, never emailed. An open work's notification goes to every active administrator and every active user holding `open-works:read`, once per end date, and is never emailed.
+What the server raises for the signed-in user. There are seven kinds: two about a small work, `SMALL_WORK_DUE_SOON` (a pending work entered its last hours before the deadline) and `SMALL_WORK_OVERDUE` (a pending work passed its deadline), one about an open work, `OPEN_WORK_OVERDUE` (an open work that is not done passed its end date, in `APP_TIMEZONE`), and `OWNER_NOTE_REMINDER`: once a day (in `APP_TIMEZONE`) for every owner note not checked as done, to every active administrator and every active user with `owner-notes:read`. `FOREMAN_MISSION_REMINDER` is the same for every foreman mission not checked as done, to the users with `foreman-missions:read`. `PAYMENT_OVERDUE` comes once a day for every pending payment to a contractor past its due date, to the users with `payments:read`, until it is marked paid. Owner note, foreman mission and payment reminders are in the app only, never emailed. An open work's notification goes to every active administrator and every active user holding `open-works:read`, once per end date, and is never emailed. `STORE_LOW_STOCK` comes once a day for every active store item at or below its minimum in a store, to the users with `store:read`, until it is restocked: the item's name is in `villaNumber`, the low stores with their stock in `description` ("Mutlaa 4, Khitan 0"), its minimum in `contractorName`; `entity` is `{ type: "STORE_ITEM", id: <the item>, villaId: "" }`. It is in the app only, never emailed.
 
 - **Own notifications only.** Every call is scoped to the caller; there is no way to read or mark someone else's. A notification that is not yours is `404 NOTIFICATION_NOT_FOUND`, the same as one that does not exist. No permission code is needed beyond being signed in.
 - **Who gets them:** every active administrator and every active user holding `small-works:read`, at the moment the hourly job (and once at startup) finds the work in that situation. One notification per work, per situation and per end date: a work that stays due soon does not raise it again at every run. Giving the work a later end date, or moving it from `DONE` back to `PENDING`, is a new situation and can raise it again. A work that is marked `DONE` raises nothing.
@@ -1993,7 +2082,7 @@ What the server raises for the signed-in user. There are six kinds: two about a 
 
 <!-- list: NOTIFICATION_KINDS -->
 
-`SMALL_WORK_DUE_SOON`, `SMALL_WORK_OVERDUE`, `OPEN_WORK_OVERDUE`, `OWNER_NOTE_REMINDER`, `FOREMAN_MISSION_REMINDER`, `PAYMENT_OVERDUE`
+`SMALL_WORK_DUE_SOON`, `SMALL_WORK_OVERDUE`, `OPEN_WORK_OVERDUE`, `OWNER_NOTE_REMINDER`, `FOREMAN_MISSION_REMINDER`, `PAYMENT_OVERDUE`, `STORE_LOW_STOCK`
 
 **List** `GET /notifications`
 
@@ -2207,6 +2296,7 @@ How many workers a contractor had on a villa on a day.
 | `ownerNotes`        | `{ open: number; done: number } \| null`                                                                                                                                                 | Owner notes still open, and checked as done.                                                                                                                                                                                                                                                                                                                                             |
 | `foremanMissions`   | `{ open: number; done: number } \| null`                                                                                                                                                 | Foreman missions still open, and checked as done.                                                                                                                                                                                                                                                                                                                                        |
 | `payments`          | `{ pendingCount: number; pendingMinor: number; overdueCount: number; overdueMinor: number; paidThisMonthMinor: number } \| null`                                                         | Payments to contractors, KWD fils (1 KWD = 1000).                                                                                                                                                                                                                                                                                                                                        |
+| `store`             | `{ itemCount: number; lowCount: number; outCount: number }                                                                                                                               | null`                                                                                                                                                                                                                                                                                                                                                                                    | The store (`store:read`), over the active items: how many, low in some store, and with no stock at all.                            |
 | `delayedSmallWorks` | `DelayedSmallWorksDto \| null`                                                                                                                                                           | Delayed small works (small-works:read): pending works that are overdue or due soon (same rules as notifications). Not the open-works `DELAYED` status.                                                                                                                                                                                                                                   |
 | `generatedAt`       | `string`                                                                                                                                                                                 | ISO 8601 instant when the summary was worked out.                                                                                                                                                                                                                                                                                                                                        |
 
@@ -2330,6 +2420,7 @@ An administrator's answer:
     "overdueMinor": 1250000,
     "paidThisMonthMinor": 9800000
   },
+  "store": { "itemCount": 42, "lowCount": 3, "outCount": 1 },
   "generatedAt": "2026-03-01T09:30:00.000Z"
 }
 ```
@@ -2361,6 +2452,7 @@ An employee who holds only `dashboard:read`, `villas:read` and `daily-reports:re
   "ownerNotes": null,
   "foremanMissions": null,
   "payments": null,
+  "store": null,
   "generatedAt": "2026-03-01T09:30:00.000Z"
 }
 ```

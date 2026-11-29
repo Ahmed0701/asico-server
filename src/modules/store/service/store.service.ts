@@ -15,18 +15,25 @@ import {
   STORE_ITEM_SORT_FIELDS,
   isStoreItemSortField,
   type StoreFactoryDto,
+  type StoreSupplierDto,
+  type StoreUsageItemDto,
+  type StoreUsageVillaDto,
   type StoreItemDto,
   type StoreItemListResult,
   type StoreItemNameDto,
   type StoreItemOptionDto,
   type StoreItemSort,
   type StoreMovementDto,
+  type StoreCountResultDto,
   type StoreMovementListResult,
+  type StoreVillaValueDto,
   type StoreWarehouseDto,
 } from "../dto/store.dto.js";
 import {
   toStoreFactoryDto,
   toStoreFactorySnapshot,
+  toStoreSupplierDto,
+  toStoreSupplierSnapshot,
   toStoreItemDto,
   toStoreItemSnapshot,
   toStoreMovementDto,
@@ -40,8 +47,12 @@ import {
 } from "../repository/store.repository.js";
 import type {
   CreateStoreFactoryInput,
+  CreateStoreSupplierInput,
+  StoreReportQuery,
+  UpdateStoreSupplierInput,
   UpdateStoreFactoryInput,
   CreateStoreItemInput,
+  CreateStoreCountInput,
   CreateStoreItemNameInput,
   UpdateStoreItemNameInput,
   CreateStoreMovementInput,
@@ -67,6 +78,10 @@ const factoryNameTaken = (ctx: RequestContext) =>
   fail(ctx, 409, "errors.storeFactoryNameTaken", "STORE_FACTORY_NAME_TAKEN");
 const factoryInUse = (ctx: RequestContext) =>
   fail(ctx, 409, "errors.storeFactoryInUse", "STORE_FACTORY_IN_USE");
+const supplierNotFound = (ctx: RequestContext) =>
+  fail(ctx, 404, "errors.storeSupplierNotFound", "STORE_SUPPLIER_NOT_FOUND");
+const supplierNameTaken = (ctx: RequestContext) =>
+  fail(ctx, 409, "errors.storeSupplierNameTaken", "STORE_SUPPLIER_NAME_TAKEN");
 const listNameTaken = (ctx: RequestContext) =>
   fail(ctx, 409, "errors.storeListNameTaken", "STORE_LIST_NAME_TAKEN");
 const toItemNameDto = (row: {
@@ -94,7 +109,10 @@ function actionOf(kind: "RECEIVE" | "ISSUE" | "ADJUST"): string {
 // What a movement asks for, whoever asks (the movement route, an item's opening stock, an import).
 export type MovementRequest = Pick<CreateStoreMovementInput, "itemId" | "warehouseId" | "kind" | "quantity"> &
   Partial<
-    Pick<CreateStoreMovementInput, "toWarehouseId" | "villaId" | "party" | "reference" | "note" | "movedOn">
+    Pick<
+      CreateStoreMovementInput,
+      "toWarehouseId" | "villaId" | "supplierId" | "party" | "reference" | "note" | "movedOn"
+    >
   >;
 
 export class StoreService {
@@ -187,6 +205,7 @@ export class StoreService {
         category: input.category,
         unit: input.unit,
         minQuantity: input.minQuantity ?? null,
+        unitPriceMinor: input.unitPriceMinor ?? null,
         factoryId,
         notes: input.notes ?? null,
       },
@@ -257,6 +276,7 @@ export class StoreService {
             ...(input.category !== undefined && { category: input.category }),
             ...(input.unit !== undefined && { unit: input.unit }),
             ...(input.minQuantity !== undefined && { minQuantity: input.minQuantity }),
+            ...(input.unitPriceMinor !== undefined && { unitPriceMinor: input.unitPriceMinor }),
             ...(factoryId !== undefined && { factoryId }),
             ...(input.notes !== undefined && { notes: input.notes }),
             ...(input.active !== undefined && { active: input.active }),
@@ -336,6 +356,49 @@ export class StoreService {
     return (await this.withLatest([created]))[0]!;
   }
 
+  // A stock count of a whole store, in one transaction: every item whose stock differs from what was counted is corrected
+  // to it (a count movement each, audited as one), the others are left. The items are locked in one order, so two counts
+  // and the movements of the day never wait on each other in a circle.
+  async count(actor: Actor, input: CreateStoreCountInput, ctx: RequestContext): Promise<StoreCountResultDto> {
+    return this.repository.transaction(async (tx) => {
+      const warehouse = await this.repository.findWarehouse(input.warehouseId, tx);
+      if (!warehouse) throw warehouseNotFound(ctx);
+      const lines = [...input.lines].sort((a, b) => a.itemId.localeCompare(b.itemId));
+      let adjusted = 0;
+      for (const line of lines) {
+        const stock = await this.repository.lockStock(line.itemId, input.warehouseId, tx).catch(() => null);
+        if (stock === null) throw itemNotFound(ctx);
+        if (stock.equals(line.counted)) continue;
+        await this.moveIn(
+          actor,
+          {
+            itemId: line.itemId,
+            warehouseId: input.warehouseId,
+            kind: "ADJUST",
+            quantity: line.counted,
+            note: input.note ?? t(ctx.locale, "store.countNote"),
+            ...(input.movedOn && { movedOn: input.movedOn }),
+          },
+          ctx,
+          tx,
+        );
+        adjusted += 1;
+      }
+      const result = { adjusted, unchanged: lines.length - adjusted };
+      await audit.record(
+        tx,
+        withMeta(ctx, {
+          actorId: actor.id,
+          action: "store.count",
+          entity: "StoreWarehouse",
+          entityId: warehouse.id,
+          after: { store: warehouse.name, counted: lines.length, ...result },
+        }),
+      );
+      return result;
+    }, 120_000);
+  }
+
   // Takes back an item's last movement in its store (both movements of a transfer): the stock goes back to what it was.
   async undoMovement(actor: Actor, id: string, ctx: RequestContext): Promise<void> {
     await this.repository.transaction(async (tx) => {
@@ -385,9 +448,18 @@ export class StoreService {
     if (!(await this.repository.findWarehouse(input.warehouseId, tx))) throw warehouseNotFound(ctx);
     const movedOn = input.movedOn ?? new Date(`${localDayOf(this.now(), env.APP_TIMEZONE)}T00:00:00.000Z`);
     const quantity = new Prisma.Decimal(input.quantity);
+    // A receipt's supplier: its row is shared-locked, so it is not deleted before the receipt is saved; its name is kept
+    // in `party` (unless the receipt names someone there itself).
+    let supplierName: string | null = null;
+    if (input.supplierId) {
+      if (!(await this.repository.lockSupplier(input.supplierId, tx))) throw supplierNotFound(ctx);
+      supplierName = (await this.repository.findSupplier(input.supplierId, tx))!.name;
+    }
     const details = {
+      unitPriceMinor: item.unitPriceMinor,
       villaId: input.villaId ?? null,
-      party: input.party ?? null,
+      supplierId: input.supplierId ?? null,
+      party: input.party ?? supplierName,
       reference: input.reference ?? null,
       note: input.note ?? null,
       movedOn,
@@ -509,6 +581,19 @@ export class StoreService {
       const other = legs.find((leg) => leg.transferId === row.transferId && leg.id !== row.id);
       return toStoreMovementDto(row, latest.has(row.id) && (other ? latest.has(other.id) : false), other);
     });
+  }
+
+  // What the store issued to a villa, in value.
+  usageByItem(query: StoreReportQuery): Promise<StoreUsageItemDto[]> {
+    return this.repository.usageByItem(query);
+  }
+
+  usageByVilla(query: StoreReportQuery): Promise<StoreUsageVillaDto[]> {
+    return this.repository.usageByVilla(query);
+  }
+
+  villaIssueValue(villaId: string): Promise<StoreVillaValueDto> {
+    return this.repository.villaIssueValue(villaId);
   }
 
   // ---- item names
@@ -641,6 +726,104 @@ export class StoreService {
           entity: "StoreItemName",
           entityId: id,
           before: { name: target.name, category: target.category },
+        }),
+      );
+    });
+  }
+
+  // ---- suppliers
+
+  async listSuppliers(): Promise<StoreSupplierDto[]> {
+    return (await this.repository.listSuppliers()).map(toStoreSupplierDto);
+  }
+
+  async createSupplier(
+    actor: Actor,
+    input: CreateStoreSupplierInput,
+    ctx: RequestContext,
+  ): Promise<StoreSupplierDto> {
+    try {
+      const row = await this.repository.transaction(async (tx) => {
+        if (await this.repository.supplierNameTaken(input.name, tx)) throw supplierNameTaken(ctx);
+        const created = await this.repository.createSupplier(
+          { name: input.name, phone: input.phone ?? null, notes: input.notes ?? null },
+          tx,
+        );
+        await audit.record(
+          tx,
+          withMeta(ctx, {
+            actorId: actor.id,
+            action: "store_supplier.create",
+            entity: "StoreSupplier",
+            entityId: created.id,
+            after: toStoreSupplierSnapshot(created),
+          }),
+        );
+        return created;
+      });
+      return toStoreSupplierDto(row);
+    } catch (err) {
+      if (isUniqueViolation(err)) throw supplierNameTaken(ctx);
+      throw err;
+    }
+  }
+
+  // Changes a supplier. The receipts made before keep the name they were made with.
+  async updateSupplier(
+    actor: Actor,
+    id: string,
+    input: UpdateStoreSupplierInput,
+    ctx: RequestContext,
+  ): Promise<StoreSupplierDto> {
+    try {
+      const row = await this.repository.transaction(async (tx) => {
+        if (!(await this.repository.lockSupplierForUpdate(id, tx))) throw supplierNotFound(ctx);
+        const target = (await this.repository.findSupplier(id, tx))!;
+        if (input.name !== undefined && (await this.repository.supplierNameTaken(input.name, tx, id)))
+          throw supplierNameTaken(ctx);
+        const changed = await this.repository.updateSupplier(
+          id,
+          {
+            ...(input.name !== undefined && { name: input.name }),
+            ...(input.phone !== undefined && { phone: input.phone }),
+            ...(input.notes !== undefined && { notes: input.notes }),
+          },
+          tx,
+        );
+        await audit.record(
+          tx,
+          withMeta(ctx, {
+            actorId: actor.id,
+            action: "store_supplier.update",
+            entity: "StoreSupplier",
+            entityId: id,
+            before: toStoreSupplierSnapshot(target),
+            after: toStoreSupplierSnapshot(changed),
+          }),
+        );
+        return changed;
+      });
+      return toStoreSupplierDto(row);
+    } catch (err) {
+      if (isUniqueViolation(err)) throw supplierNameTaken(ctx);
+      throw err;
+    }
+  }
+
+  // A deleted supplier's receipts stay, with its name.
+  async removeSupplier(actor: Actor, id: string, ctx: RequestContext): Promise<void> {
+    await this.repository.transaction(async (tx) => {
+      if (!(await this.repository.lockSupplierForUpdate(id, tx))) throw supplierNotFound(ctx);
+      const target = (await this.repository.findSupplier(id, tx))!;
+      await this.repository.deleteSupplier(id, tx);
+      await audit.record(
+        tx,
+        withMeta(ctx, {
+          actorId: actor.id,
+          action: "store_supplier.delete",
+          entity: "StoreSupplier",
+          entityId: id,
+          before: toStoreSupplierSnapshot(target),
         }),
       );
     });

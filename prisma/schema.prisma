@@ -824,6 +824,7 @@ enum NotificationKind {
   OWNER_NOTE_REMINDER
   FOREMAN_MISSION_REMINDER
   PAYMENT_OVERDUE
+  STORE_LOW_STOCK
 }
 
 // One alert about one situation of a small work: the work, the kind and the endDate it was raised for. The unique key makes the
@@ -840,6 +841,8 @@ model Notification {
   ownerNoteId      String?
   foremanMissionId String?
   paymentId        String?
+  // A store item at or below its minimum in a store: one reminder a day while it stays low.
+  storeItemId      String?
   endDate          DateTime                @db.Date
   data             Json
   emailedAt        DateTime?
@@ -849,6 +852,7 @@ model Notification {
   ownerNote        OwnerNote?              @relation(fields: [ownerNoteId], references: [id], onDelete: Cascade)
   foremanMission   ForemanMission?         @relation(fields: [foremanMissionId], references: [id], onDelete: Cascade)
   payment          ContractorPayment?      @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  storeItem        StoreItem?              @relation(fields: [storeItemId], references: [id], onDelete: Cascade)
   recipients       NotificationRecipient[]
 
   @@unique([smallWorkId, kind, endDate])
@@ -856,6 +860,7 @@ model Notification {
   @@unique([ownerNoteId, kind, endDate])
   @@unique([foremanMissionId, kind, endDate])
   @@unique([paymentId, kind, endDate])
+  @@unique([storeItemId, kind, endDate])
   @@index([createdAt])
 }
 
@@ -1074,22 +1079,25 @@ model MewInspectionReport {
 // An item kept in the company store (a wire, a box, anything): what it is, its unit, how much is in stock now, and the
 // minimum below which it counts as low. The quantity only changes through a StoreMovement, in the same transaction.
 model StoreItem {
-  id          String          @id @default(uuid())
-  name        String
-  category    StoreCategory
-  unit        String          @default("pcs")
+  id             String          @id @default(uuid())
+  name           String
+  category       StoreCategory
+  unit           String          @default("pcs")
   // The minimum applies in each store: an item is low in a store when its stock there is at or below it.
-  minQuantity Decimal?        @db.Decimal(12, 2)
-  active      Boolean         @default(true)
-  notes       String?
+  minQuantity    Decimal?        @db.Decimal(12, 2)
+  // The price of one unit, in KWD fils (null: not priced). Each movement keeps the price it was made at.
+  unitPriceMinor Int?
+  active         Boolean         @default(true)
+  notes          String?
   // The factory it comes from: required for a wire or a box (one of that category's factories), none for anything else.
-  factoryId   String?
-  factory     StoreFactory?   @relation(fields: [factoryId], references: [id], onDelete: Restrict)
-  stocks      StoreStock[]
-  movements   StoreMovement[]
-  version     Int             @default(1)
-  createdAt   DateTime        @default(now())
-  updatedAt   DateTime        @updatedAt
+  factoryId      String?
+  factory        StoreFactory?   @relation(fields: [factoryId], references: [id], onDelete: Restrict)
+  stocks         StoreStock[]
+  movements      StoreMovement[]
+  notifications  Notification[]
+  version        Int             @default(1)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
 
   @@index([category])
   @@index([factoryId])
@@ -1155,31 +1163,49 @@ model StoreFactory {
 // for an issue, either for a correction. An issue may name the villa it went to (kept as history: a deleted villa leaves
 // the movement without it). `party` is the supplier of a receipt or who took an issue.
 model StoreMovement {
-  id           String            @id @default(uuid())
-  itemId       String
-  item         StoreItem         @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  id             String            @id @default(uuid())
+  itemId         String
+  item           StoreItem         @relation(fields: [itemId], references: [id], onDelete: Restrict)
   // The store whose stock it changed; `balanceAfter` is that store's stock right after it.
-  warehouseId  String
-  warehouse    StoreWarehouse    @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  warehouseId    String
+  warehouse      StoreWarehouse    @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
   // A transfer is two movements with the same `transferId`: out of one store (less than zero) and into the other.
-  transferId   String?
-  kind         StoreMovementKind
-  change       Decimal           @db.Decimal(12, 2)
-  balanceAfter Decimal           @db.Decimal(12, 2)
-  villaId      String?
-  villa        Villa?            @relation(fields: [villaId], references: [id], onDelete: SetNull)
-  party        String?
-  reference    String?
-  note         String?
-  movedOn      DateTime          @db.Date
-  createdById  String?
-  createdBy    User?             @relation("StoreMovementCreator", fields: [createdById], references: [id], onDelete: SetNull)
-  createdAt    DateTime          @default(now())
+  transferId     String?
+  kind           StoreMovementKind
+  change         Decimal           @db.Decimal(12, 2)
+  balanceAfter   Decimal           @db.Decimal(12, 2)
+  // The item's unit price (KWD fils) when the movement was made; null: the item had none.
+  unitPriceMinor Int?
+  villaId        String?
+  villa          Villa?            @relation(fields: [villaId], references: [id], onDelete: SetNull)
+  // The supplier a receipt came from, from the suppliers list. Its name is kept in `party` too, so a deleted supplier
+  // leaves the receipt with the name (SET NULL).
+  supplierId     String?
+  supplier       StoreSupplier?    @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  party          String?
+  reference      String?
+  note           String?
+  movedOn        DateTime          @db.Date
+  createdById    String?
+  createdBy      User?             @relation("StoreMovementCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt      DateTime          @default(now())
 
   @@index([itemId, warehouseId, createdAt(sort: Desc)])
   @@index([warehouseId])
   @@index([transferId])
   @@index([villaId])
+  @@index([supplierId])
   @@index([movedOn])
   @@index([createdById])
+}
+
+// Who the store buys from: a receipt may name one. The name is unique whatever its case.
+model StoreSupplier {
+  id        String          @id @default(uuid())
+  name      String
+  phone     String?
+  notes     String?
+  movements StoreMovement[]
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
 }

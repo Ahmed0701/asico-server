@@ -50,6 +50,8 @@ A blank value (`SMTP_PORT=`) means "not set".
 | `DB_CONNECTION_TIMEOUT_MS`       | `5000`                                 | How long a request waits for a free connection before it fails.                                                                                                                                                                                                                                                    |
 | `DB_IDLE_TIMEOUT_MS`             | `30000`                                | How long an idle connection is kept.                                                                                                                                                                                                                                                                               |
 | `SHUTDOWN_TIMEOUT_MS`            | `10000`                                | How long a shutdown may take before it is forced.                                                                                                                                                                                                                                                                  |
+| `ERROR_ALERT_WEBHOOK_URL` | unset | A chat webhook (https) that hears of every 500 and crash. Unset: no alerts. See [Error alerts](#error-alerts). |
+| `ERROR_ALERT_INTERVAL_SECONDS` | `300` | At most one alert in this many seconds (10 to 86,400); the errors in between are counted in the next one. |
 | `WEB_CONCURRENCY`                | `1`                                    | Server processes `dist/cluster.js` runs, sharing the port (see Server processes below): 1 is one process, 0 one per CPU core, at most 32.                                                                                                                                                                          |
 | `APP_TIMEZONE`                   | `Asia/Kuwait`                          | The IANA time zone in which a small work ends at the end of its `endDate`. Checked at startup: a name the runtime does not know (or a fixed offset such as `+03:00`) stops the server. See [Small work deadlines](#small-work-deadlines-and-alerts).                                                               |
 | `SMALL_WORKS_ALERT_HOURS_BEFORE` | `8`                                    | A pending small work is "due soon" this many hours before the end of its `endDate`. A whole number from 1 to 72.                                                                                                                                                                                                   |
@@ -225,6 +227,16 @@ Password reset links are sent by email (`POST /auth/forgot-password`, and `POST 
 Logs are JSON lines (pino) on stdout. Every request has an id (`X-Request-Id` in the response, `requestId` in an error body and in the log lines it caused). Passwords, tokens, cookies, the `Authorization` header, mail credentials and reset links are redacted. Set `LOG_LEVEL=debug` for more; do not leave it there.
 
 An `unhandled error` line at `error` level is a 500: its `requestId` is what the user reports.
+
+### Error alerts
+
+Set `ERROR_ALERT_WEBHOOK_URL` to an incoming webhook and every `unhandled error` (a 500), unhandled rejection and uncaught exception is posted there as one line: the environment, the error's name and message, the method and path, and the request id. The body, the headers, the query string and the stack are never sent: the request id finds the full log line. It works with Slack, Mattermost and Google Chat (`text`) and Discord (`content`); both keys are sent.
+
+At most one alert goes out per `ERROR_ALERT_INTERVAL_SECONDS` (default 5 minutes, per server process); the next one says how many errors came in between, so an outage sends a few messages, not thousands. A webhook that is down is logged at `warn` and never slows a request. A crash waits for its alert before the process exits.
+
+The backup and the monthly test restore (`deploy/scripts/backup.sh`, `deploy/scripts/restore-check.sh`) post to the same webhook when they fail.
+
+To try it: set the variable, restart, and watch the channel while you stop the database for a moment (the next request is a 503 or 500), or post a test message yourself: `curl -X POST -H 'Content-Type: application/json' -d '{"text":"test","content":"test"}' "$ERROR_ALERT_WEBHOOK_URL"`.
 
 ## Housekeeping
 

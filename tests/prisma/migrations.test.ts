@@ -111,6 +111,9 @@ describe("migration order", () => {
       "store_warehouses",
       "store_item_names",
       "store_item_name_factory",
+      "store_low_stock_alerts",
+      "store_prices",
+      "store_suppliers",
     ]);
   });
 

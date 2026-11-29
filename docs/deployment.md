@@ -10,6 +10,7 @@ One Ubuntu server, Docker Compose, one domain over HTTPS. Everything lives in `d
 | `deploy/scripts/first-run.sh`    | Migrations, permissions and the first admin, then a health check                               |
 | `deploy/scripts/backup.sh`       | Database dump and documents archive; 14 daily, 8 weekly, `latest-*` links                      |
 | `deploy/scripts/restore.sh`      | Restore into the live database, or into a new one for a test restore                           |
+| `deploy/scripts/restore-check.sh` | The monthly test restore, unattended: latest dump into a throwaway database, checked, dropped |
 | `deploy/scripts/update.sh`       | Backup, build, migrate, restart, wait for health. Never runs git                               |
 | `Dockerfile`                     | The API image: Node 22 slim, non-root, production dependencies, Prisma CLI and migrations      |
 
@@ -95,7 +96,18 @@ Two optional settings in `.env.production` make this automatic and safer:
   encrypted for it (`.dump.gpg`, `.tar.gz.gpg`) and the plain copy removed; keep the private key off the server. To
   restore, decrypt first: `gpg --output db.dump --decrypt db_<stamp>.dump.gpg`, then use `restore.sh` as below.
 
-Test a restore into a new database every month (below): a backup that was never restored is not known to work.
+A backup that was never restored is not known to work, so a test restore runs by itself every month:
+
+```bash
+crontab -e
+30 3 1 * * /opt/asico/asico-server/deploy/scripts/restore-check.sh >> /opt/asico/backups/restore-check.log 2>&1
+```
+
+It restores `latest-db.dump` into `asico_restore_check`, checks that users and applied migrations are there, logs the row
+counts, and drops it; the live database is never touched. Run it by hand once after setting it up and read the log.
+With `ERROR_ALERT_WEBHOOK_URL` set, a failed backup or test restore posts to that channel (see docs/operations.md, Error
+alerts). With `BACKUP_GPG_RECIPIENT` the dumps are encrypted and the key is off the server, so test those by hand
+(below) on a machine that has the key.
 
 ## Restore
 
@@ -108,6 +120,25 @@ cd /opt/asico/asico-server/deploy
 ```
 
 Both ask you to type the target database name before anything changes.
+
+## Staging copy
+
+A staging copy is where an update is tried on real data before it reaches the live site. Run it on a second, small
+server (the live compose file takes ports 80 and 443, so two copies do not share one server).
+
+1. Set up the second server exactly as in First install, with its own domain (for example `staging.YOUR_DOMAIN`) and its
+   own secrets in `deploy/.env.production`. Never copy the live `JWT_ACCESS_SECRET`.
+2. In its env file set `SMALL_WORKS_ALERT_JOB_ENABLED=false`, so it never emails the real users, and leave
+   `ERROR_ALERT_WEBHOOK_URL` empty or point it at a separate channel.
+3. Copy the latest live backup over and restore it:
+   `scp deploy@LIVE_IP:/opt/asico/backups/latest-db.dump deploy@STAGING_IP:/opt/asico/backups/`, then on staging
+   `./scripts/restore.sh --db /opt/asico/backups/latest-db.dump`.
+4. Try the update there first: copy the new code, `./scripts/update.sh`, sign in, and check the pages the change
+   touches. Only then update the live server.
+5. Staging holds real names and phone numbers: keep it behind the same care as the live site, and do not use "forgot
+   password" there (the email goes to the real person).
+
+Refresh it from the latest backup before each important update (step 3).
 
 ## Rotate secrets
 

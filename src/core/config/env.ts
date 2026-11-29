@@ -75,6 +75,19 @@ export const envSchema = z
     DB_CONNECTION_TIMEOUT_MS: z.coerce.number().int().positive().default(5_000),
     DB_IDLE_TIMEOUT_MS: z.coerce.number().int().positive().default(30_000),
     SHUTDOWN_TIMEOUT_MS: z.coerce.number().int().positive().default(10_000),
+    // Error alerts (src/core/monitoring/errorAlerts.ts): a 500 or a crash is posted to this chat webhook (https). Unset: off.
+    ERROR_ALERT_WEBHOOK_URL: z.preprocess(
+      blankIsUnset,
+      z
+        .url()
+        .refine((value) => value.startsWith("https://"), "must be an https:// webhook address")
+        .optional(),
+    ),
+    // At most one alert in this many seconds; the errors in between are counted in the next one.
+    ERROR_ALERT_INTERVAL_SECONDS: z.preprocess(
+      blankIsUnset,
+      z.coerce.number().int().min(10).max(86_400).default(300),
+    ),
     // Server processes to run (dist/cluster.js): 1 is a single process, 0 one per CPU core.
     WEB_CONCURRENCY: z.coerce.number().int().min(0).max(32).default(1),
     // The time zone the deadline of a small work is counted in (the end of its endDate day). Nothing else uses it: "today"

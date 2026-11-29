@@ -121,6 +121,7 @@ describe.skipIf(!RUN)("the small work alerts on a real database (scratch schema)
         ownerNoteReminders: 0,
         foremanMissionReminders: 0,
         paymentsOverdue: 0,
+        storeLowStock: 0,
       });
       expect(await notifications()).toMatchObject([
         { smallWorkId: id, kind: "SMALL_WORK_DUE_SOON", endDate: "2026-11-05" },
@@ -145,6 +146,7 @@ describe.skipIf(!RUN)("the small work alerts on a real database (scratch schema)
         ownerNoteReminders: 0,
         foremanMissionReminders: 0,
         paymentsOverdue: 0,
+        storeLowStock: 0,
       });
     });
 
@@ -162,6 +164,7 @@ describe.skipIf(!RUN)("the small work alerts on a real database (scratch schema)
         ownerNoteReminders: 0,
         foremanMissionReminders: 0,
         paymentsOverdue: 0,
+        storeLowStock: 0,
       });
       expect((await notifications()).map((one) => one.kind).sort()).toEqual([
         "SMALL_WORK_DUE_SOON",
@@ -180,6 +183,7 @@ describe.skipIf(!RUN)("the small work alerts on a real database (scratch schema)
         ownerNoteReminders: 0,
         foremanMissionReminders: 0,
         paymentsOverdue: 0,
+        storeLowStock: 0,
       });
       expect(await notifications()).toEqual([]);
     });
@@ -222,6 +226,7 @@ describe.skipIf(!RUN)("the small work alerts on a real database (scratch schema)
           ownerNoteReminders: 0,
           foremanMissionReminders: 0,
           paymentsOverdue: 0,
+          storeLowStock: 0,
         });
       }
       expect(await notifications()).toHaveLength(1);
@@ -241,6 +246,7 @@ describe.skipIf(!RUN)("the small work alerts on a real database (scratch schema)
         ownerNoteReminders: 0,
         foremanMissionReminders: 0,
         paymentsOverdue: 0,
+        storeLowStock: 0,
       });
       expect(await notifications()).toHaveLength(2);
     });
@@ -257,6 +263,7 @@ describe.skipIf(!RUN)("the small work alerts on a real database (scratch schema)
         ownerNoteReminders: 0,
         foremanMissionReminders: 0,
         paymentsOverdue: 0,
+        storeLowStock: 0,
       });
 
       await q(`UPDATE "DailySmallWork" SET "status"='DONE' WHERE "id"=$1`, [id]);
@@ -267,6 +274,7 @@ describe.skipIf(!RUN)("the small work alerts on a real database (scratch schema)
         ownerNoteReminders: 0,
         foremanMissionReminders: 0,
         paymentsOverdue: 0,
+        storeLowStock: 0,
       });
       await q(`UPDATE "DailySmallWork" SET "status"='PENDING' WHERE "id"=$1`, [id]);
       expect((await service().run()).raised).toEqual({
@@ -276,6 +284,7 @@ describe.skipIf(!RUN)("the small work alerts on a real database (scratch schema)
         ownerNoteReminders: 0,
         foremanMissionReminders: 0,
         paymentsOverdue: 0,
+        storeLowStock: 0,
       });
       await q(`UPDATE "DailySmallWork" SET "endDate"='2026-11-04' WHERE "id"=$1`, [id]);
 
@@ -286,6 +295,7 @@ describe.skipIf(!RUN)("the small work alerts on a real database (scratch schema)
         ownerNoteReminders: 0,
         foremanMissionReminders: 0,
         paymentsOverdue: 0,
+        storeLowStock: 0,
       });
       expect(await notifications()).toHaveLength(3);
     });
@@ -369,6 +379,7 @@ describe.skipIf(!RUN)("the small work alerts on a real database (scratch schema)
         ownerNoteReminders: 0,
         foremanMissionReminders: 0,
         paymentsOverdue: 0,
+        storeLowStock: 0,
       });
       expect(second.digest).toEqual({ notifications: 1, sent: 1, failed: 0 });
     });

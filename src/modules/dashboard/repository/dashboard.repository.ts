@@ -33,6 +33,7 @@ export type VillaCounterRow = {
 // Maintenance villas still open, and solved.
 export type MaintenanceCounterRow = { open: Count; solved: Count };
 export type OwnerNoteCounterRow = { open: Count; done: Count };
+export type StoreCounterRow = { itemCount: Count; lowCount: Count; outCount: Count };
 export type PaymentCounterRow = {
   pendingCount: Count;
   pendingMinor: Count;
@@ -323,6 +324,27 @@ export class DashboardRepository {
         ), 0) AS "paidThisMonthMinor"
       FROM "ContractorPayment" p${whereVillaIdScope('p."villaId"')}`;
     return only(rows, "payments");
+  }
+
+  // Over the active store items: all of them, the ones at or below their minimum in some store (a store with none counts as
+  // zero), and the ones with no stock in any store.
+  async storeCounters(db: Db = prisma): Promise<StoreCounterRow> {
+    const rows = await db.$queryRaw<StoreCounterRow[]>`
+      SELECT
+        count(*) AS "itemCount",
+        count(*) FILTER (WHERE s."low") AS "lowCount",
+        count(*) FILTER (WHERE s."qty" = 0) AS "outCount"
+      FROM (
+        SELECT i."id",
+          COALESCE(SUM(st."quantity"), 0) AS "qty",
+          COALESCE(BOOL_OR(i."minQuantity" IS NOT NULL AND COALESCE(st."quantity", 0) <= i."minQuantity"), FALSE) AS "low"
+        FROM "StoreItem" i
+        CROSS JOIN "StoreWarehouse" w
+        LEFT JOIN "StoreStock" st ON st."itemId" = i."id" AND st."warehouseId" = w."id"
+        WHERE i."active"
+        GROUP BY i."id"
+      ) s`;
+    return only(rows, "store");
   }
 
   async ownerNoteCounters(db: Db = prisma): Promise<OwnerNoteCounterRow> {

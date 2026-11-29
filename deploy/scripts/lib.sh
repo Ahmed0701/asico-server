@@ -97,3 +97,15 @@ if [[ -z "${BACKUP_DIR:-}" && -f "$ENV_FILE" ]]; then
   BACKUP_DIR="$(env_value BACKUP_DIR)"
 fi
 BACKUP_DIR="${BACKUP_DIR:-/opt/asico/backups}"
+
+# Posts one line to ERROR_ALERT_WEBHOOK_URL (Slack, Discord, Mattermost, Google Chat), if it is set. Never fails the caller.
+notify() {
+  local url text
+  url="$(env_value ERROR_ALERT_WEBHOOK_URL 2>/dev/null || true)"
+  [[ -n "$url" ]] || return 0
+  text="[asico $(hostname)] $*"
+  text="${text//\/\\}"
+  text="${text//\"/\\\"}"
+  curl -fsS -m 10 -H 'Content-Type: application/json' \
+    -d "{\"text\":\"${text}\",\"content\":\"${text}\"}" "$url" >/dev/null 2>&1 || log "warning: alert not sent"
+}

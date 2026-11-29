@@ -7,6 +7,7 @@ import type {
   LabourCounterRow,
   MaintenanceCounterRow,
   OwnerNoteCounterRow,
+  StoreCounterRow,
   PaymentCounterRow,
   ForemanMissionCounterRow,
   DashboardRepository,
@@ -168,6 +169,11 @@ export class InMemoryDashboardRepository implements DashboardRepository {
   // No payments in these fakes: the SQL is tested against a real database (tests/db).
   async paymentCounters(): Promise<PaymentCounterRow> {
     return { pendingCount: 0, pendingMinor: 0, overdueCount: 0, overdueMinor: 0, paidThisMonthMinor: 0 };
+  }
+
+  // The in-memory store has no store items: every count is zero.
+  async storeCounters(): Promise<StoreCounterRow> {
+    return { itemCount: 0, lowCount: 0, outCount: 0 };
   }
 
   async ownerNoteCounters(): Promise<OwnerNoteCounterRow> {
