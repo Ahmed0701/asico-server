@@ -241,7 +241,7 @@ describe("create", () => {
     expect(denied).toMatchObject({
       statusCode: 403,
       code: "PERMISSION_ASSIGN_REQUIRED",
-      message: "غير مسموح",
+      message: "ليس لديك صلاحية لهذا الإجراء",
     });
     expect(repos.users.createUser).not.toHaveBeenCalled();
     expect(repos.users.findByEmail).not.toHaveBeenCalled();

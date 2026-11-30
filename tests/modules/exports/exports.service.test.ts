@@ -309,7 +309,7 @@ describe("the row cap", () => {
       "This export has more than 10,000 records. Narrow the filters and try again",
     );
     expect((ar as AppError).message).toBe(
-      "يحتوي هذا التصدير على أكثر من 10,000 سجل. قلّل نطاق الفلاتر وحاول مرة أخرى",
+      "يحتوي هذا التصدير على أكثر من 10,000 سجل. ضيّق التصفية وحاول مرة أخرى",
     );
   });
 

@@ -18,7 +18,7 @@ describe("denyEngineerScope", () => {
       message: "An electrical engineer cannot see villa budgets or the monthly payments",
     });
     expect(await pass("ar", true)).toMatchObject({
-      message: "مهندس الكهرباء لا يمكنه رؤية ميزانيات الفلل أو المدفوعات الشهرية",
+      message: "لا يمكن للمهندس الكهربائي رؤية ميزانيات الفلل أو الدفعات الشهرية",
     });
   });
 

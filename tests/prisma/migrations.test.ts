@@ -114,6 +114,7 @@ describe("migration order", () => {
       "store_low_stock_alerts",
       "store_prices",
       "store_suppliers",
+      "villa_notes",
     ]);
   });
 

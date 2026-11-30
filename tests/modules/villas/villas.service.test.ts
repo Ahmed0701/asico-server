@@ -598,7 +598,7 @@ describe("create", () => {
     ).toMatchObject({
       statusCode: 404,
       code: "ELECTRICAL_ENGINEER_NOT_FOUND",
-      message: "مهندس الكهرباء غير موجود",
+      message: "المهندس الكهربائي غير موجود",
     });
     expect(repo.electricalEngineerStatus).toHaveBeenCalledWith(ELEC_A);
     expect(repo.transaction).not.toHaveBeenCalled();
@@ -624,7 +624,7 @@ describe("create", () => {
       ).toMatchObject({
         statusCode: 400,
         code: "ELECTRICAL_ENGINEER_INACTIVE",
-        message: "مهندس الكهرباء هذا غير نشط ولا يمكن تعيينه على فيلا",
+        message: "هذا المهندس الكهربائي غير نشط ولا يمكن تعيينه على فيلا",
       });
       expect(repo.transaction).not.toHaveBeenCalled();
     });
@@ -843,7 +843,7 @@ describe("create", () => {
 
   it.each([
     ["Villa_villaNumber_key", "VILLA_NUMBER_TAKEN", "رقم الفيلا مستخدم بالفعل"],
-    ["Villa_areaId_block_plot_key", "VILLA_PLOT_TAKEN", "توجد فيلا بالفعل لهذه المنطقة والقطاع والقطعة"],
+    ["Villa_areaId_block_plot_key", "VILLA_PLOT_TAKEN", "توجد فيلا بالفعل في هذه المنطقة والمربع والقطعة"],
   ])("maps a unique violation on %s to 409 %s, including the race", async (constraint, code, message) => {
     repo.create.mockRejectedValue(dbError("P2002", constraint));
 
@@ -1129,7 +1129,7 @@ describe("update", () => {
       ).toMatchObject({
         statusCode: 404,
         code: "ELECTRICAL_ENGINEER_NOT_FOUND",
-        message: "مهندس الكهرباء غير موجود",
+        message: "المهندس الكهربائي غير موجود",
       });
       expect(repo.updateScalars).not.toHaveBeenCalled();
       expect(audit.record).not.toHaveBeenCalled();
@@ -1337,7 +1337,7 @@ describe("update", () => {
         service.update(actor, "villa-1", { targetDate: new Date("2026-01-04T00:00:00.000Z") }, ctxAr),
       );
 
-      expect(err).toMatchObject({ statusCode: 400, code: "VALIDATION_ERROR", message: "فشل التحقق" });
+      expect(err).toMatchObject({ statusCode: 400, code: "VALIDATION_ERROR", message: "تحقق من البيانات المدخلة" });
       expect(err.details).toEqual([
         { path: "targetDate", message: "يجب ألا يكون التاريخ المستهدف قبل تاريخ البدء" },
       ]);

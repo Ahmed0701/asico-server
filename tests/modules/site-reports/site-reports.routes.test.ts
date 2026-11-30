@@ -121,7 +121,7 @@ describe("access control", () => {
       const res = await send(verb, path, { user: employee("e@example.test"), language: "ar", body: {} });
 
       expect(res.status).toBe(403);
-      expect(res.body).toMatchObject({ code: "FORBIDDEN", message: "غير مسموح" });
+      expect(res.body).toMatchObject({ code: "FORBIDDEN", message: "ليس لديك صلاحية لهذا الإجراء" });
     },
   );
 
@@ -310,7 +310,7 @@ describe("POST /site-reports", () => {
       expect(res.status).toBe(400);
       expect(res.body.code).toBe("VALIDATION_ERROR");
       expect(res.body.details).toEqual([
-        { path: "visitDate", message: "لا يمكن أن يزيد تاريخ الزيارة عن يوم واحد بعد اليوم" },
+        { path: "visitDate", message: "لا يمكن أن يكون تاريخ الزيارة بعد يوم الغد" },
       ]);
       expect(siteReportTables.reports).toHaveLength(0);
     });
@@ -445,7 +445,7 @@ describe("POST /site-reports", () => {
     it("answers in Arabic on request", async () => {
       const res = await create({ title: "" }, { language: "ar" });
 
-      expect(res.body.message).toBe("فشل التحقق");
+      expect(res.body.message).toBe("تحقق من البيانات المدخلة");
       expect(res.body.details[0].message).toBe("يجب أن يكون العنوان بين 1 و150 حرفًا");
     });
 
@@ -811,7 +811,7 @@ describe("PATCH /site-reports/:id", () => {
 
       expect(res.status).toBe(400);
       expect(res.body.details).toEqual([
-        { path: "visitDate", message: "لا يمكن أن يزيد تاريخ الزيارة عن يوم واحد بعد اليوم" },
+        { path: "visitDate", message: "لا يمكن أن يكون تاريخ الزيارة بعد يوم الغد" },
       ]);
       expect(siteReportTables.reports[0]?.version).toBe(1);
     });

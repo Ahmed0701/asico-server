@@ -126,7 +126,7 @@ describe("access control", () => {
       const res = await send(verb, path, { user: employee("e@example.test"), language: "ar", body: {} });
 
       expect(res.status).toBe(403);
-      expect(res.body).toMatchObject({ code: "FORBIDDEN", message: "غير مسموح" });
+      expect(res.body).toMatchObject({ code: "FORBIDDEN", message: "ليس لديك صلاحية لهذا الإجراء" });
     },
   );
 
@@ -276,7 +276,7 @@ describe("POST /daily-labour", () => {
         labourCount: "Labour count must be a whole number from 0 to 100,000",
         notes: "Notes must be at most 500 characters",
       });
-      expect(ar.body.message).toBe("فشل التحقق");
+      expect(ar.body.message).toBe("تحقق من البيانات المدخلة");
       expect(ar.body.details[0].message).toBe("يجب أن يكون عدد العمال عددًا صحيحًا من 0 إلى 100,000");
     });
   });
@@ -476,7 +476,7 @@ describe("POST /daily-labour", () => {
       expect(res.status).toBe(400);
       expect(res.body.code).toBe("VALIDATION_ERROR");
       expect(res.body.details).toEqual([
-        { path: "labourDate", message: "لا يمكن أن يزيد تاريخ العمالة عن يوم واحد بعد اليوم" },
+        { path: "labourDate", message: "لا يمكن أن يكون تاريخ العمالة بعد يوم الغد" },
       ]);
       expect(dailyLabourTables.rows).toHaveLength(0);
     });
@@ -849,7 +849,7 @@ describe("PATCH /daily-labour/:id", () => {
 
       expect(res.status).toBe(400);
       expect(res.body.details).toEqual([
-        { path: "labourDate", message: "لا يمكن أن يزيد تاريخ العمالة عن يوم واحد بعد اليوم" },
+        { path: "labourDate", message: "لا يمكن أن يكون تاريخ العمالة بعد يوم الغد" },
       ]);
     });
 

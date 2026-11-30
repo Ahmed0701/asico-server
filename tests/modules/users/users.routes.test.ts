@@ -88,7 +88,7 @@ describe("access control", () => {
         .send({});
 
       expect(res.status).toBe(403);
-      expect(res.body).toMatchObject({ code: "FORBIDDEN", message: "غير مسموح" });
+      expect(res.body).toMatchObject({ code: "FORBIDDEN", message: "ليس لديك صلاحية لهذا الإجراء" });
     },
   );
 
@@ -198,7 +198,7 @@ describe("GET /users", () => {
     const res = await list(`?limit=${value}`, undefined, "ar");
 
     expect(res.status).toBe(400);
-    expect(res.body.message).toBe("فشل التحقق");
+    expect(res.body.message).toBe("تحقق من البيانات المدخلة");
   });
 
   it.each(["0", "-1", "abc"])("rejects page=%j with 400", async (value) => {
@@ -211,7 +211,7 @@ describe("GET /users", () => {
 
     const bad = await list("?role=BOSS", undefined, "ar");
     expect(bad.status).toBe(400);
-    expect(bad.body.details[0]).toEqual({ path: "role", message: "يجب أن يكون الدور ADMIN أو EMPLOYEE" });
+    expect(bad.body.details[0]).toEqual({ path: "role", message: "يجب أن يكون الدور «مدير النظام» أو «مهندس»" });
   });
 
   it("filters by isActive", async () => {
@@ -528,7 +528,7 @@ describe("PATCH /users/:id", () => {
   it("explains an empty update in the request's language", async () => {
     const res = await patch(employee("a@example.test").id, {}, undefined, "ar");
 
-    expect(res.body.details[0].message).toBe("يجب تقديم حقل واحد على الأقل للتحديث");
+    expect(res.body.details[0].message).toBe("عدّل حقلًا واحدًا على الأقل");
   });
 
   it("answers 404 for an unknown user", async () => {

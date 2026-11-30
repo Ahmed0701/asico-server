@@ -185,7 +185,7 @@ describe("contractors", () => {
     });
 
     expect(ahead.status).toBe(409);
-    expect(ahead.body.message).toBe("تم تعديل هذا السجل بواسطة شخص آخر. أعد تحميله وحاول مرة أخرى");
+    expect(ahead.body.message).toBe("عدّل شخص آخر هذا السجل. أعد تحميله وحاول مرة أخرى");
     expect(ahead.body.details).toEqual([{ path: "version", message: "الإصدار الحالي", value: 1 }]);
     expect(contractorTables.contractors[0]?.version).toBe(1);
   });

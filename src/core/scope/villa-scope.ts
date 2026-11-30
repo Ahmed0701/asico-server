@@ -96,6 +96,7 @@ export function scopeWhere(model: string, engineerId: string): Record<string, un
     case "DailyLabour":
     case "VillaDocument":
     case "VillaImage":
+    case "VillaNote":
     case "ProgressPayment":
     case "MewInspectionReport":
       return { villa };

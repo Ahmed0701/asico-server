@@ -622,5 +622,11 @@
   "actions.store.receive": "Received stock into the store",
   "actions.store.issue": "Issued stock from the store",
   "actions.store.adjust": "Corrected a store count",
-  "actions.store.undo": "Took back a store movement"
+  "actions.store.undo": "Took back a store movement",
+  "errors.villaNoteNotFound": "Villa note not found",
+  "validation.villaNoteTextLength": "A note must be 1 to 2000 characters",
+  "entities.VillaNote": "Villa note",
+  "actions.villa_note.create": "Added an important note to a villa",
+  "actions.villa_note.update": "Changed an important note of a villa",
+  "actions.villa_note.delete": "Deleted an important note of a villa"
 }

@@ -221,7 +221,7 @@ describe("access control", () => {
         .set("Accept-Language", "ar");
 
       expect(res.status).toBe(403);
-      expect(res.body).toMatchObject({ code: "FORBIDDEN", message: "غير مسموح" });
+      expect(res.body).toMatchObject({ code: "FORBIDDEN", message: "ليس لديك صلاحية لهذا الإجراء" });
     },
   );
 
@@ -1064,7 +1064,7 @@ describe("POST /villas/import: one villa number, one plot", () => {
     );
 
     expect((res.body.data.errors as ReportError[]).map((error) => [error.column, error.message])).toEqual([
-      ["Plot", "توجد فيلا بالفعل على هذه المنطقة والمجمع والقطعة"],
+      ["Plot", "توجد فيلا بالفعل في هذه المنطقة والمربع والقطعة"],
       ["Villa Number", "رقم الفيلا هذا مكرر في الملف"],
     ]);
   });

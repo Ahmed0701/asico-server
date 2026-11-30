@@ -73,7 +73,7 @@ describe("createRateLimiter with a key and a live limit", () => {
     const blocked = await get("a", "ar");
     expect(blocked.status).toBe(429);
     expect(blocked.body).toMatchObject({ code: "TOO_MANY_REQUESTS" });
-    expect(blocked.body.message).toBe("عدد الطلبات كبير جدًا");
+    expect(blocked.body.message).toBe("طلبات كثيرة، حاول مرة أخرى بعد قليل");
     expect((await get("b")).status).toBe(200);
   });
 

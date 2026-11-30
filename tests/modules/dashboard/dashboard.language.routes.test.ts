@@ -61,7 +61,7 @@ describe("GET /dashboard/recent-activity: the entity in the language of the requ
     ["Contractor", "Contractor", "مقاول"],
     ["CivilEngineer", "Civil engineer", "مهندس مدني"],
     ["VillaDocument", "Villa document", "مستند الفيلا"],
-    ["AuditLog", "Audit log", "سجل التدقيق"],
+    ["AuditLog", "Audit log", "سجل العمليات"],
   ])("%s is %j with Accept-Language en and %j with ar", async (code, english, arabic) => {
     addAuditRow({ action: "x", entity: code, createdAt: minute(1) });
 

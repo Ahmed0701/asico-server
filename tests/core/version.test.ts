@@ -127,7 +127,7 @@ describe("assertVersion and versionConflict", () => {
   it("is written in Arabic for an Arabic request", () => {
     const error = versionConflict("ar", 9);
 
-    expect(error.message).toBe("تم تعديل هذا السجل بواسطة شخص آخر. أعد تحميله وحاول مرة أخرى");
+    expect(error.message).toBe("عدّل شخص آخر هذا السجل. أعد تحميله وحاول مرة أخرى");
     expect(error.details).toEqual([{ path: "version", message: "الإصدار الحالي", value: 9 }]);
   });
 

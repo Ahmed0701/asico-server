@@ -93,7 +93,7 @@ describe("authentication (401)", () => {
     const res = await request(app).get("/api/v1/me").set("Accept-Language", "ar");
 
     expect(res.status).toBe(401);
-    expect(res.body.message).toBe("غير مصرح");
+    expect(res.body.message).toBe("يجب تسجيل الدخول أولًا");
   });
 
   it.each([
@@ -129,7 +129,7 @@ describe("authentication (401)", () => {
       .set("Authorization", `Bearer ${expired}`);
     expect(ar.status).toBe(401);
     expect(ar.body.code).toBe("TOKEN_EXPIRED");
-    expect(ar.body.message).toBe("انتهت صلاحية رمز الوصول");
+    expect(ar.body.message).toBe("انتهت الجلسة، سجّل الدخول مرة أخرى");
   });
 
   it("rejects a token signed with a different secret", async () => {
@@ -196,7 +196,7 @@ describe("permission guard (403)", () => {
     const allowed = await request(guarded).get("/needs-read").set(header);
 
     expect(denied.status).toBe(403);
-    expect(denied.body).toMatchObject({ code: "FORBIDDEN", message: "غير مسموح" });
+    expect(denied.body).toMatchObject({ code: "FORBIDDEN", message: "ليس لديك صلاحية لهذا الإجراء" });
     expect(allowed.status).toBe(200);
   });
 
@@ -220,7 +220,7 @@ describe("validation (400)", () => {
       .send({ name: "", email: "not-an-email", password: "short" });
 
     expect(res.status).toBe(400);
-    expect(res.body).toMatchObject({ code: "VALIDATION_ERROR", message: "فشل التحقق" });
+    expect(res.body).toMatchObject({ code: "VALIDATION_ERROR", message: "تحقق من البيانات المدخلة" });
     expect(res.body.details).toEqual(
       expect.arrayContaining([
         { path: "name", message: "الاسم مطلوب" },
@@ -251,7 +251,7 @@ describe("validation (400)", () => {
     expect(extra.status).toBe(400);
     expect(extra.body.details[0].message).toBe("قيمة غير صالحة");
     expect(empty.status).toBe(400);
-    expect(empty.body.message).toBe("فشل التحقق");
+    expect(empty.body.message).toBe("تحقق من البيانات المدخلة");
   });
 
   it("never echoes the submitted password in the error", async () => {
@@ -475,7 +475,7 @@ describe("POST /auth/refresh", () => {
 
     expect(replay.status).toBe(401);
     expect(replay.body.code).toBe("REFRESH_TOKEN_REUSED");
-    expect(replay.body.message).toBe("لم تعد جلستك صالحة. يرجى تسجيل الدخول مرة أخرى");
+    expect(replay.body.message).toBe("لم تعد جلستك صالحة. سجّل الدخول مرة أخرى");
     expect(
       store.refreshTokens.filter((row) => row.userId === user.id && row.revokedAt === null),
     ).toHaveLength(0);
@@ -680,7 +680,7 @@ describe("password reset flow", () => {
     expect(again.status).toBe(400);
     expect(again.body).toMatchObject({
       code: "INVALID_RESET_TOKEN",
-      message: "رابط إعادة التعيين غير صالح أو منتهي",
+      message: "رابط إعادة التعيين غير صالح أو منتهي الصلاحية",
     });
     expect((await login("sara@example.test", "Another-Pass-22")).status).toBe(401);
   });

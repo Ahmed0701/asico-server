@@ -140,7 +140,7 @@ describe("access control", () => {
     const res = await patch(5, { user: employee("e@example.test"), language: "ar" });
 
     expect(res.status).toBe(403);
-    expect(res.body).toMatchObject({ code: "FORBIDDEN", message: "غير مسموح" });
+    expect(res.body).toMatchObject({ code: "FORBIDDEN", message: "ليس لديك صلاحية لهذا الإجراء" });
     expect(rowOf().progress).toBe(0);
   });
 
@@ -340,7 +340,7 @@ describe("PATCH /villas/:villaId/phases/:elecPhaseId", () => {
       expect(res.status).toBe(409);
       expect(res.body).toMatchObject({
         code: "ELEC_PHASE_INACTIVE",
-        message: "هذه المرحلة معطلة، لذلك لا يمكن تغيير نسبة الإنجاز فيها",
+        message: "مرحلة الكهرباء هذه غير نشطة، لذلك لا يمكن تغيير تقدّمها",
       });
       expect(rowOf(second())).toMatchObject({ progress: 0, version: 1 });
       expect(auditRows()).toHaveLength(0);
@@ -442,7 +442,7 @@ describe("PATCH /villas/:villaId/phases/:elecPhaseId", () => {
         expect(res.status).toBe(400);
         expect(res.body.details[0]).toMatchObject({
           path: "progress",
-          message: "يجب أن تكون نسبة الإنجاز رقمًا صحيحًا من 0 إلى 100",
+          message: "يجب أن يكون التقدّم عددًا صحيحًا من 0 إلى 100",
         });
         expect(rowOf().version).toBe(1);
       },

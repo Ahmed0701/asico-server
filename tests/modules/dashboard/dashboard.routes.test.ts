@@ -82,7 +82,7 @@ describe("access control", () => {
     const res = await get(path, employee("e@example.test"), "ar");
 
     expect(res.status).toBe(403);
-    expect(res.body).toMatchObject({ code: "FORBIDDEN", message: "غير مسموح" });
+    expect(res.body).toMatchObject({ code: "FORBIDDEN", message: "ليس لديك صلاحية لهذا الإجراء" });
   });
 
   it.each(endpoints)("GET %s lets the ADMIN through with no granted permissions", async (path) => {
@@ -108,7 +108,7 @@ describe("access control", () => {
     const res = await get("/dashboard/recent-activity", employee("e@example.test", "dashboard:read"), "ar");
 
     expect(res.status).toBe(403);
-    expect(res.body).toMatchObject({ code: "FORBIDDEN", message: "غير مسموح" });
+    expect(res.body).toMatchObject({ code: "FORBIDDEN", message: "ليس لديك صلاحية لهذا الإجراء" });
   });
 
   it("audit:read alone opens neither the summary nor the recent activity", async () => {
@@ -504,7 +504,7 @@ describe("GET /dashboard/recent-activity", () => {
     const ar = await get("/dashboard/recent-activity?limit=51", user, "ar");
 
     expect(en.body.details[0].message).toBe("Limit must be a whole number from 1 to 50");
-    expect(ar.body).toMatchObject({ code: "VALIDATION_ERROR", message: "فشل التحقق" });
+    expect(ar.body).toMatchObject({ code: "VALIDATION_ERROR", message: "تحقق من البيانات المدخلة" });
     expect(ar.body.details[0].message).toBe("يجب أن يكون الحد عددًا صحيحًا من 1 إلى 50");
   });
 

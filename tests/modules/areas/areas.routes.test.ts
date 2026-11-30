@@ -118,7 +118,7 @@ describe("access control", () => {
         .send({});
 
       expect(res.status).toBe(403);
-      expect(res.body).toMatchObject({ code: "FORBIDDEN", message: "غير مسموح" });
+      expect(res.body).toMatchObject({ code: "FORBIDDEN", message: "ليس لديك صلاحية لهذا الإجراء" });
     },
   );
 
@@ -481,7 +481,7 @@ describe("POST /areas", () => {
   it("explains each problem in Arabic", async () => {
     const res = await asAdmin("post", "", "ar", { name: " ", city: "x".repeat(101) });
 
-    expect(res.body.message).toBe("فشل التحقق");
+    expect(res.body.message).toBe("تحقق من البيانات المدخلة");
     expect(res.body.details).toEqual([
       { path: "name", message: "الاسم مطلوب" },
       { path: "city", message: "يجب ألا تزيد المدينة عن 100 حرف" },
@@ -669,7 +669,7 @@ describe("PATCH /areas/:id", () => {
   it("explains an empty update in Arabic", async () => {
     const res = await patch({}, target.id, "ar");
 
-    expect(res.body.details).toEqual([{ path: "", message: "يجب تقديم حقل واحد على الأقل للتحديث" }]);
+    expect(res.body.details).toEqual([{ path: "", message: "عدّل حقلًا واحدًا على الأقل" }]);
   });
 
   it("answers 404 for an unknown area, and 400 for a malformed id", async () => {

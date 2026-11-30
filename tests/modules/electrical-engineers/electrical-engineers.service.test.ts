@@ -209,7 +209,7 @@ describe("get", () => {
     expect(await failure(service.get("missing", ctxAr))).toMatchObject({
       statusCode: 404,
       code: "ELECTRICAL_ENGINEER_NOT_FOUND",
-      message: "مهندس الكهرباء غير موجود",
+      message: "المهندس الكهربائي غير موجود",
     });
   });
 });
@@ -413,7 +413,7 @@ describe("update", () => {
     expect(await failure(service.update(actor, "eng-1", { name: "N" }, ctxAr))).toMatchObject({
       statusCode: 404,
       code: "ELECTRICAL_ENGINEER_NOT_FOUND",
-      message: "مهندس الكهرباء غير موجود",
+      message: "المهندس الكهربائي غير موجود",
     });
   });
 
@@ -518,7 +518,7 @@ describe("remove", () => {
       expect(err).toMatchObject({
         statusCode: 409,
         code: "ELECTRICAL_ENGINEER_IN_USE",
-        message: "مهندس الكهرباء هذا لديه فلل أو تقارير يومية: انقل الفلل إلى مهندس آخر قبل الحذف",
+        message: "هذا المهندس الكهربائي لديه فلل أو تقارير يومية: انقل الفلل إلى مهندس آخر قبل الحذف",
       });
       expect(repo.delete).not.toHaveBeenCalled();
       expect(audit.record).not.toHaveBeenCalled();

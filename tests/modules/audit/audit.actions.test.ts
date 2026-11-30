@@ -134,6 +134,9 @@ const ENGLISH: Record<string, string> = {
   "owner_note.delete": "Deleted an owner note",
   "owner_note.done": "Checked an owner note as done",
   "owner_note.done_undo": "Took back an owner note's done",
+  "villa_note.create": "Added an important note to a villa",
+  "villa_note.update": "Changed an important note of a villa",
+  "villa_note.delete": "Deleted an important note of a villa",
   "foreman_mission.create": "Added a foreman mission",
   "foreman_mission.update": "Updated a foreman mission",
   "foreman_mission.delete": "Deleted a foreman mission",
@@ -195,7 +198,7 @@ const ENGLISH: Record<string, string> = {
 describe("action labels", () => {
   it("knows exactly the actions of the list above", () => {
     expect(Object.keys(ACTION_LABEL_KEYS).sort()).toEqual(Object.keys(ENGLISH).sort());
-    expect(Object.keys(ENGLISH)).toHaveLength(171);
+    expect(Object.keys(ENGLISH)).toHaveLength(174);
   });
 
   it.each(Object.entries(ENGLISH))("%s reads %j in English", (code, english) => {
@@ -293,7 +296,7 @@ describe("actions written before the villa rename", () => {
     );
     expect(actionLabel("project.material_request_update", "ar")).toBe("تعديل طلب مواد (ميزة ملغاة)");
     expect(actionLabel("export.wall-piping", "en")).toBe("Exported wall piping (a retired feature)");
-    expect(actionLabel("export.wall-piping", "ar")).toBe("تصدير تمديدات الجدران (ميزة ملغاة)");
+    expect(actionLabel("export.wall-piping", "ar")).toBe("تصدير أنابيب الأسوار (ميزة ملغاة)");
     expect(isAuditAction("export.wall-piping")).toBe(false);
     // The automatic open works were removed: the entries they wrote keep their label.
     expect(actionLabel("open_work.auto_sync", "en")).toBe("Open works followed the progress (automatic)");

@@ -259,7 +259,7 @@ describe("get", () => {
     expect(err).toMatchObject({
       statusCode: 404,
       code: "AUDIT_LOG_NOT_FOUND",
-      message: "سجل التدقيق غير موجود",
+      message: "العملية غير موجودة في السجل",
     });
   });
 });

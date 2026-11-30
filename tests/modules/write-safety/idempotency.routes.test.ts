@@ -201,7 +201,7 @@ describe("an Idempotency-Key on POST", () => {
     expect(during.status).toBe(409);
     expect(during.body.code).toBe("IDEMPOTENCY_IN_PROGRESS");
     expect(during.body.message).toBe(
-      "لا يزال الطلب ذو مفتاح Idempotency-Key هذا قيد المعالجة. يرجى المحاولة بعد لحظات",
+      "لا يزال الطلب ذو مفتاح Idempotency-Key هذا قيد المعالجة. حاول بعد لحظات",
     );
     expect(during.headers["retry-after"]).toBe("1");
     expect(finished.status).toBe(201);

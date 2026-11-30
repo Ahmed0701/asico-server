@@ -111,7 +111,7 @@ describe("access control", () => {
         .send({});
 
       expect(res.status).toBe(403);
-      expect(res.body).toMatchObject({ code: "FORBIDDEN", message: "غير مسموح" });
+      expect(res.body).toMatchObject({ code: "FORBIDDEN", message: "ليس لديك صلاحية لهذا الإجراء" });
     },
   );
 
@@ -223,7 +223,7 @@ describe("GET /elec-phases", () => {
     expect(res.status).toBe(400);
     expect(res.body.details[0]).toEqual({
       path: "status",
-      message: "يجب أن تكون الحالة ACTIVE أو INACTIVE",
+      message: "يجب أن تكون الحالة «نشط» أو «غير نشط»",
     });
   });
 
@@ -241,7 +241,7 @@ describe("GET /elec-phases", () => {
     const res = await asAdmin("get", "?limit=1001", "ar");
 
     expect(res.status).toBe(400);
-    expect(res.body).toMatchObject({ code: "VALIDATION_ERROR", message: "فشل التحقق" });
+    expect(res.body).toMatchObject({ code: "VALIDATION_ERROR", message: "تحقق من البيانات المدخلة" });
     expect(res.body.details[0].path).toBe("limit");
   });
 
@@ -474,10 +474,10 @@ describe("POST /elec-phases", () => {
   it("explains each problem in Arabic", async () => {
     const res = await asAdmin("post", "", "ar", { name: " ", status: "x" });
 
-    expect(res.body.message).toBe("فشل التحقق");
+    expect(res.body.message).toBe("تحقق من البيانات المدخلة");
     expect(res.body.details).toEqual([
       { path: "name", message: "الاسم مطلوب" },
-      { path: "status", message: "يجب أن تكون الحالة ACTIVE أو INACTIVE" },
+      { path: "status", message: "يجب أن تكون الحالة «نشط» أو «غير نشط»" },
     ]);
   });
 });
@@ -678,7 +678,7 @@ describe("PATCH /elec-phases/:id", () => {
   it("explains an empty update in Arabic", async () => {
     const res = await asAdmin("patch", `/${phaseNamed("Sleeves").id}`, "ar", {});
 
-    expect(res.body.details[0].message).toBe("يجب تقديم حقل واحد على الأقل للتحديث");
+    expect(res.body.details[0].message).toBe("عدّل حقلًا واحدًا على الأقل");
   });
 
   it("answers 404 for an unknown phase, and 400 for a malformed id", async () => {
@@ -1128,7 +1128,7 @@ describe("DELETE /elec-phases/:id", () => {
       expect(res.body).toMatchObject({
         code: "ELEC_PHASE_IN_USE",
         message:
-          "هذه المرحلة مستخدمة (تقدم الفلل أو الأعمال المفتوحة) ولا يمكن حذفها. قم بتعطيلها بدلاً من ذلك",
+          "هذه المرحلة مستخدمة (تقدم الفلل أو الأعمال المفتوحة) ولا يمكن حذفها. قم بتعطيلها بدلًا من ذلك",
       });
       expect(phaseTables.phases).toHaveLength(1);
       expect(auditRows()).toHaveLength(0);

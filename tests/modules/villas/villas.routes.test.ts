@@ -185,7 +185,7 @@ describe("access control", () => {
         .send({});
 
       expect(res.status).toBe(403);
-      expect(res.body).toMatchObject({ code: "FORBIDDEN", message: "غير مسموح" });
+      expect(res.body).toMatchObject({ code: "FORBIDDEN", message: "ليس لديك صلاحية لهذا الإجراء" });
     },
   );
 
@@ -350,7 +350,7 @@ describe("GET /villas", () => {
     const res = await asAdmin("get", "?limit=1001", "ar");
 
     expect(res.status).toBe(400);
-    expect(res.body).toMatchObject({ code: "VALIDATION_ERROR", message: "فشل التحقق" });
+    expect(res.body).toMatchObject({ code: "VALIDATION_ERROR", message: "تحقق من البيانات المدخلة" });
     expect(res.body.details[0].path).toBe("limit");
   });
 
@@ -833,7 +833,7 @@ describe("POST /villas", () => {
     expect(ar.body.details).toEqual([
       {
         path: "budgetMinor",
-        message: "يجب أن تكون الميزانية عددًا صحيحًا من الوحدات الصغرى (فلس، قرش، سنت)، صفرًا أو أكثر",
+        message: "يجب أن تكون الميزانية مبلغًا صحيحًا، صفرًا أو أكثر",
       },
     ]);
   });
@@ -956,7 +956,7 @@ describe("POST /villas", () => {
       expect(res.status).toBe(409);
       expect(res.body).toMatchObject({
         code: "VILLA_PLOT_TAKEN",
-        message: "توجد فيلا بالفعل لهذه المنطقة والقطاع والقطعة",
+        message: "توجد فيلا بالفعل في هذه المنطقة والمربع والقطعة",
       });
     });
 
@@ -1115,7 +1115,7 @@ describe("POST /villas", () => {
       expect(res.status).toBe(400);
       expect(res.body).toMatchObject({
         code: "ELECTRICAL_ENGINEER_INACTIVE",
-        message: "مهندس الكهرباء هذا غير نشط ولا يمكن تعيينه على فيلا",
+        message: "هذا المهندس الكهربائي غير نشط ولا يمكن تعيينه على فيلا",
       });
       expect(villaTables.villas).toHaveLength(0);
     });
@@ -1283,7 +1283,7 @@ describe("POST /villas", () => {
       contractorId: "nope",
     });
 
-    expect(res.body.message).toBe("فشل التحقق");
+    expect(res.body.message).toBe("تحقق من البيانات المدخلة");
     expect(res.body.details).toEqual([
       { path: "villaNumber", message: "يجب أن يكون الطول بين 1 و50 حرفًا" },
       { path: "civilEngineerId", message: "معرّف غير صالح" },
@@ -1747,7 +1747,7 @@ describe("PATCH /villas/:id", () => {
   it("explains an empty update in Arabic", async () => {
     const res = await patch({}, p1.id, "ar");
 
-    expect(res.body.details[0].message).toBe("يجب تقديم حقل واحد على الأقل للتحديث");
+    expect(res.body.details[0].message).toBe("عدّل حقلًا واحدًا على الأقل");
   });
 });
 

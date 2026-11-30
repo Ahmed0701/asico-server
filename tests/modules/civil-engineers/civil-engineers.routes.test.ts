@@ -82,7 +82,7 @@ describe("access control", () => {
         .send({});
 
       expect(res.status).toBe(403);
-      expect(res.body).toMatchObject({ code: "FORBIDDEN", message: "غير مسموح" });
+      expect(res.body).toMatchObject({ code: "FORBIDDEN", message: "ليس لديك صلاحية لهذا الإجراء" });
     },
   );
 
@@ -176,7 +176,7 @@ describe("GET /civil-engineers", () => {
     const res = await asAdmin("get", "?limit=1001", "ar");
 
     expect(res.status).toBe(400);
-    expect(res.body).toMatchObject({ code: "VALIDATION_ERROR", message: "فشل التحقق" });
+    expect(res.body).toMatchObject({ code: "VALIDATION_ERROR", message: "تحقق من البيانات المدخلة" });
     expect(res.body.details[0].path).toBe("limit");
   });
 
@@ -392,7 +392,7 @@ describe("POST /civil-engineers", () => {
     const res = await asAdmin("post", "", "ar", { name: " ", phone: "12" });
 
     expect(res.status).toBe(400);
-    expect(res.body.message).toBe("فشل التحقق");
+    expect(res.body.message).toBe("تحقق من البيانات المدخلة");
     expect(res.body.details).toEqual([
       { path: "name", message: "الاسم مطلوب" },
       {
@@ -462,7 +462,7 @@ describe("PATCH /civil-engineers/:id", () => {
 
     const res = await asAdmin("patch", `/${eng.id}`, "ar", {});
 
-    expect(res.body.details[0].message).toBe("يجب تقديم حقل واحد على الأقل للتحديث");
+    expect(res.body.details[0].message).toBe("عدّل حقلًا واحدًا على الأقل");
   });
 
   it("answers 404 for an unknown engineer, and 400 for a malformed id", async () => {
@@ -724,7 +724,7 @@ describe("email and status", () => {
   it("create: says the status is wrong in Arabic", async () => {
     const res = await asAdmin("post", "", "ar", { ...body, status: "PAUSED" });
 
-    expect(detailsOf(res)[0]?.message).toBe("يجب أن تكون الحالة ACTIVE أو INACTIVE");
+    expect(detailsOf(res)[0]?.message).toBe("يجب أن تكون الحالة «نشط» أو «غير نشط»");
   });
 
   it("update: sets the email, changes the status, and audits before and after", async () => {
@@ -881,7 +881,7 @@ describe("email and status", () => {
         expect(res.status).toBe(400);
         expect(detailsOf(res)[0]).toMatchObject({
           path: "status",
-          message: "يجب أن تكون الحالة ACTIVE أو INACTIVE",
+          message: "يجب أن تكون الحالة «نشط» أو «غير نشط»",
         });
       },
     );

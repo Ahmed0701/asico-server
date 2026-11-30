@@ -125,7 +125,7 @@ describe("access control", () => {
       const res = await send(verb, path, { user: employee("e@example.test"), language: "ar", body: {} });
 
       expect(res.status).toBe(403);
-      expect(res.body).toMatchObject({ code: "FORBIDDEN", message: "غير مسموح" });
+      expect(res.body).toMatchObject({ code: "FORBIDDEN", message: "ليس لديك صلاحية لهذا الإجراء" });
     },
   );
 
@@ -473,7 +473,7 @@ describe("POST /small-works", () => {
     it("answers in Arabic on request", async () => {
       const res = await create({ description: "" }, { language: "ar" });
 
-      expect(res.body.message).toBe("فشل التحقق");
+      expect(res.body.message).toBe("تحقق من البيانات المدخلة");
       expect(res.body.details[0].message).toBe("يجب أن يكون الوصف بين 1 و500 حرف");
     });
 

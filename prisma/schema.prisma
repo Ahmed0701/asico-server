@@ -122,6 +122,7 @@ model User {
   mewPassedVillas     Villa[]                 @relation("VillaMewInspectionPassedMarker")
   uploadedDocuments   VillaDocument[]         @relation("DocumentUploader")
   uploadedVillaImages VillaImage[]            @relation("VillaImageUploader")
+  villaNotes          VillaNote[]             @relation("VillaNoteCreator")
   uploadedMewReports  MewInspectionReport[]   @relation("MewReportUploader")
   progressPayments    ProgressPayment[]       @relation("ProgressPaymentPayer")
   electricalEngineer  ElectricalEngineer?     @relation("ElectricalEngineerUser")
@@ -397,6 +398,22 @@ model OwnerNote {
 
   @@index([villaId])
   @@index([doneAt])
+}
+
+// An important note about a villa (the Important Notes section of the villa page), the newest first. It goes with the
+// villa (CASCADE); createdById is NULL when the user who added it is gone (SET NULL).
+model VillaNote {
+  id          String   @id @default(uuid())
+  villaId     String
+  text        String
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  villa       Villa    @relation(fields: [villaId], references: [id], onDelete: Cascade)
+  createdBy   User?    @relation("VillaNoteCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([villaId, createdAt])
+  @@index([createdById])
 }
 
 // A foreman's mission at a villa (the Foreman Missions page). The villa number, location and owner name come from the villa.
@@ -679,6 +696,7 @@ model Villa {
   siteReports               SiteReport[]
   dailyLabours              DailyLabour[]
   storeMovements            StoreMovement[]
+  notes                     VillaNote[]
 
   @@unique([areaId, block, plot])
   @@index([areaId])

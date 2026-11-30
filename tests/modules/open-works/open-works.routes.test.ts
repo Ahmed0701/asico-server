@@ -138,7 +138,7 @@ describe("access control", () => {
       const res = await send(verb, path, { user: employee("e@example.test"), language: "ar", body: {} });
 
       expect(res.status).toBe(403);
-      expect(res.body).toMatchObject({ code: "FORBIDDEN", message: "غير مسموح" });
+      expect(res.body).toMatchObject({ code: "FORBIDDEN", message: "ليس لديك صلاحية لهذا الإجراء" });
     },
   );
 
@@ -261,7 +261,7 @@ describe("POST /open-works", () => {
     expect(res.status).toBe(422);
     expect(res.body.code).toBe("WORK_STATUS_PROGRESS_MISMATCH");
     expect(res.body.details[0].path).toBe("status");
-    expect(res.body.message).toContain("الحالة والتقدم غير متوافقين");
+    expect(res.body.message).toContain("الحالة والتقدّم غير متوافقين");
     expect(workItemTables.items).toHaveLength(0);
   });
 
@@ -281,7 +281,7 @@ describe("POST /open-works", () => {
     expect(res.body).toMatchObject({
       code: "OPEN_WORK_PHASE_TAKEN",
       message:
-        "هذه الفيلا لديها بالفعل عمل مفتوح لهذه المرحلة الكهربائية. عدّل ذلك العمل بدلًا من إضافة عمل آخر",
+        "هذه الفيلا لديها بالفعل عمل مفتوح لمرحلة الكهرباء هذه. عدّل ذلك العمل بدلًا من إضافة عمل آخر",
     });
     expect(res.body.details[0].path).toBe("elecPhaseId");
     expect(workItemTables.items).toHaveLength(1);
@@ -311,7 +311,7 @@ describe("POST /open-works", () => {
     expect(res.status).toBe(409);
     expect(res.body).toMatchObject({
       code: "ELEC_PHASE_INACTIVE",
-      message: "هذه المرحلة الكهربائية غير نشطة ولا يمكن إسنادها إلى عمل مفتوح",
+      message: "مرحلة الكهرباء هذه غير نشطة ولا يمكن إسنادها إلى عمل مفتوح",
     });
     expect(workItemTables.items).toHaveLength(0);
   });
@@ -418,7 +418,7 @@ describe("POST /open-works", () => {
     it("answers in Arabic on request", async () => {
       const res = await create({ progress: 101 }, { language: "ar" });
 
-      expect(res.body.message).toBe("فشل التحقق");
+      expect(res.body.message).toBe("تحقق من البيانات المدخلة");
       expect(res.body.details[0].path).toBe("progress");
     });
   });

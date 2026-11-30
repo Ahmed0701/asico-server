@@ -90,7 +90,7 @@ describe("access control", () => {
       const res = await get(path, "ar", await as(employee("e@example.test", "E")));
 
       expect(res.status).toBe(403);
-      expect(res.body).toMatchObject({ code: "FORBIDDEN", message: "غير مسموح" });
+      expect(res.body).toMatchObject({ code: "FORBIDDEN", message: "ليس لديك صلاحية لهذا الإجراء" });
     },
   );
 
@@ -266,7 +266,7 @@ describe("GET /audit-logs", () => {
       const res = await get("/audit-logs?limit=1001", "ar");
 
       expect(res.status).toBe(400);
-      expect(res.body).toMatchObject({ code: "VALIDATION_ERROR", message: "فشل التحقق" });
+      expect(res.body).toMatchObject({ code: "VALIDATION_ERROR", message: "تحقق من البيانات المدخلة" });
       expect(res.body.details[0].path).toBe("limit");
     });
 
@@ -330,7 +330,7 @@ describe("GET /audit-logs", () => {
 
         expect(res.status).toBe(400);
         expect(res.body.details[0]).toMatchObject({ path: "from" });
-        expect(res.body.details[0].message).toContain("أدخل تاريخًا صالحًا");
+        expect(res.body.details[0].message).toContain("أدخل تاريخًا صحيحًا");
       },
     );
 
@@ -526,7 +526,7 @@ describe("GET /audit-logs/:id", () => {
     const res = await get(`/audit-logs/${MISSING_ID}`, "ar");
 
     expect(res.status).toBe(404);
-    expect(res.body).toMatchObject({ code: "AUDIT_LOG_NOT_FOUND", message: "سجل التدقيق غير موجود" });
+    expect(res.body).toMatchObject({ code: "AUDIT_LOG_NOT_FOUND", message: "العملية غير موجودة في السجل" });
   });
 
   it("answers 400 for something that is not an id", async () => {
@@ -763,7 +763,7 @@ describe("the entity, in the language of the request, and the name of what an en
     ["Contractor", "Contractor", "مقاول"],
     ["CivilEngineer", "Civil engineer", "مهندس مدني"],
     ["VillaDocument", "Villa document", "مستند الفيلا"],
-    ["AuditLog", "Audit log", "سجل التدقيق"],
+    ["AuditLog", "Audit log", "سجل العمليات"],
   ])(
     "%s is shown as %j with Accept-Language en and %j with ar, and keeps its code",
     async (code, english, arabic) => {
@@ -1127,7 +1127,7 @@ describe("the action, by label and by code", () => {
       { action: "villa.mew_follow_up", actionLabel: "Put a villa on MEW follow up" },
     ]);
     expect(await items("/audit-logs", "ar")).toMatchObject([
-      { action: "villa.mew_follow_up", actionLabel: "إضافة فيلا إلى متابعة الوزارة (MEW)" },
+      { action: "villa.mew_follow_up", actionLabel: "إضافة فيلا إلى متابعة وزارة الكهرباء" },
     ]);
   });
 

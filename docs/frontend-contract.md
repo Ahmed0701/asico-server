@@ -1078,6 +1078,28 @@ PDF files attached to a villa (a contract, a permit). `POST /villas/:villaId/doc
 
 **Errors:** `FILE_LINK_INVALID`, `FILE_NOT_FOUND`, `FILE_TOO_LARGE`, `INVALID_FILE_TYPE`, `NO_FILE_PROVIDED`, `TOO_MANY_FILES`, `VILLA_DOCUMENT_LIMIT`, `VILLA_NOT_FOUND`
 
+### Villa important notes
+
+Short notes about a villa that everyone opening it should see (the Important Notes section of the villa page). `GET /villas/:villaId/notes` (`villas:detail`) answers an array of `VillaNoteDto`, the newest first (no `meta`). `POST /villas/:villaId/notes` takes `{ text }` and answers `201` with the note; `PATCH /villa-notes/:id` takes `{ text }`; `DELETE /villa-notes/:id` answers `204`. The three changes need `villas:update`.
+
+- `text` is trimmed, 1 to 2000 characters (`validation.villaNoteTextLength`).
+- A note goes with its villa when the villa is deleted.
+
+#### `VillaNoteDto`
+
+| Field       | Type                                   | Notes                                             |
+| ----------- | -------------------------------------- | ------------------------------------------------- |
+| `id`        | `string`                               | uuid                                              |
+| `villaId`   | `string`                               | The villa it belongs to.                          |
+| `text`      | `string`                               | The note.                                         |
+| `createdBy` | `{ id: string; name: string } \| null` | Who added it; null when that user was deleted.    |
+| `createdAt` | `string`                               | ISO 8601 instant, UTC.                            |
+| `updatedAt` | `string`                               | ISO 8601 instant, UTC; changes when it is edited. |
+
+<!-- modules: villa-notes -->
+
+**Errors:** `VILLA_NOT_FOUND`, `VILLA_NOTE_NOT_FOUND`
+
 ### Villa site images
 
 `GET /villas/:villaId/images` answers `{ data: VillaImageDto[] }`, the newest first. `POST /villas/:villaId/images` takes photos (multipart, each named `file`, up to 20; JPEG or PNG, told by the content; up to 200 on a villa) and answers the villa's images (201). `GET /villa-images/:id/file` sends one image inline (the app fetches it with the session and shows it). `DELETE /villa-images/:id` removes one (204). They need the villa documents' permissions: `villa-documents:download`, `:upload` and `:delete`.
@@ -1804,14 +1826,14 @@ The items reference list, so adding an item picks it from the list (its name, ca
 
 #### `StoreSupplierDto`
 
-| Field | Type | Notes |
-| --- | --- | --- |
-| `id` | `string` | uuid |
-| `name` | `string` | Up to 120 characters, unique whatever its case. |
-| `phone` | `string \| null` | |
-| `notes` | `string \| null` | |
-| `receiptCount` | `number` | How many receipts name it. |
-| `createdAt` | `string` | ISO 8601 instant, UTC. |
+| Field          | Type             | Notes                                           |
+| -------------- | ---------------- | ----------------------------------------------- |
+| `id`           | `string`         | uuid                                            |
+| `name`         | `string`         | Up to 120 characters, unique whatever its case. |
+| `phone`        | `string \| null` |                                                 |
+| `notes`        | `string \| null` |                                                 |
+| `receiptCount` | `number`         | How many receipts name it.                      |
+| `createdAt`    | `string`         | ISO 8601 instant, UTC.                          |
 
 `GET /store/suppliers` answers `{ data: StoreSupplierDto[] }`, by name. A deleted supplier's receipts stay, with its name in `party`.
 
@@ -1819,21 +1841,21 @@ The items reference list, so adding an item picks it from the list (its name, ca
 
 <!-- body: createStoreSupplierSchema -->
 
-| Field | Required | Type | Notes |
-| --- | --- | --- | --- |
-| `name` | Yes | string, min 1, max 120 | Unique whatever its case. |
-| `phone` | No | text, up to 40 characters, or `null`/empty | |
-| `notes` | No | text, up to 1,000 characters, or `null`/empty | |
+| Field   | Required | Type                                          | Notes                     |
+| ------- | -------- | --------------------------------------------- | ------------------------- |
+| `name`  | Yes      | string, min 1, max 120                        | Unique whatever its case. |
+| `phone` | No       | text, up to 40 characters, or `null`/empty    |                           |
+| `notes` | No       | text, up to 1,000 characters, or `null`/empty |                           |
 
 **Change a supplier** `PATCH /store/suppliers/:id` (`store:update`): only the fields sent.
 
 <!-- body: updateStoreSupplierSchema -->
 
-| Field | Required | Type | Notes |
-| --- | --- | --- | --- |
-| `name` | No | string, min 1, max 120 | Unique whatever its case. |
-| `phone` | No | text, up to 40 characters, or `null`/empty | |
-| `notes` | No | text, up to 1,000 characters, or `null`/empty | |
+| Field   | Required | Type                                          | Notes                     |
+| ------- | -------- | --------------------------------------------- | ------------------------- |
+| `name`  | No       | string, min 1, max 120                        | Unique whatever its case. |
+| `phone` | No       | text, up to 40 characters, or `null`/empty    |                           |
+| `notes` | No       | text, up to 1,000 characters, or `null`/empty |                           |
 
 #### `StoreFactoryDto`
 
@@ -1879,27 +1901,27 @@ The items reference list, so adding an item picks it from the list (its name, ca
 
 #### `StoreMovementDto`
 
-| Field            | Type                                                                                                           | Notes                                                                                            |
-| ---------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `id`             | `string`                                                                                                       | uuid                                                                                             |
-| `item`           | `{ id: string; name: string; unit: string; category: StoreCategoryValue; factory: { id: string; name: string } | null }`                                                                                          | The item moved, with a wire's factory.                                    |
-| `warehouse`      | `StoreWarehouseDto`                                                                                            | The store whose stock it changed.                                                                |
-| `kind`           | `StoreMovementKindValue`                                                                                       | `RECEIVE`, `ISSUE`, `ADJUST` or `TRANSFER`.                                                      |
-| `change`         | `number`                                                                                                       | Signed: more than zero came in, less than zero went out.                                         |
-| `quantity`       | `number`                                                                                                       | The size of the change, never negative.                                                          |
-| `balanceAfter`   | `number`                                                                                                       | The store's stock right after it.                                                                |
-| `unitPriceMinor` | `number                                                                                                        | null`                                                                                            | The item's price when it was made, KWD fils; null when the item had none. |
-| `valueMinor`     | `number                                                                                                        | null`                                                                                            | Its quantity at that price, KWD fils.                                     |
-| `transfer`       | `{ id: string; warehouse: StoreWarehouseDto } \| null`                                                         | For a transfer, the other store; null otherwise.                                                 |
-| `villa`          | `{ id: string; villaNumber: string } \| null`                                                                  | The villa an issue went to; null otherwise, or when the villa was deleted.                       |
-| `supplier` | `{ id: string; name: string } \| null` | The supplier a receipt came from; null otherwise, or when the supplier was deleted (its name stays in `party`). |
-| `party`          | `string \| null`                                                                                               | The supplier of a receipt, or the person an issue went to.                                       |
-| `reference`      | `string \| null`                                                                                               | An invoice or delivery note number, up to 60 characters.                                         |
-| `note`           | `string \| null`                                                                                               | Up to 1,000 characters.                                                                          |
-| `movedOn`        | `string`                                                                                                       | YYYY-MM-DD, the day it happened.                                                                 |
-| `createdBy`      | `{ id: string; name: string } \| null`                                                                         | Who recorded it; null for a user who has since been deleted.                                     |
-| `createdAt`      | `string`                                                                                                       | ISO 8601 instant, UTC, when it was recorded.                                                     |
-| `latest`         | `boolean`                                                                                                      | The item's last movement in its store (for a transfer, in both): the one that can be taken back. |
+| Field            | Type                                                                                                           | Notes                                                                                                           |
+| ---------------- | -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `id`             | `string`                                                                                                       | uuid                                                                                                            |
+| `item`           | `{ id: string; name: string; unit: string; category: StoreCategoryValue; factory: { id: string; name: string } | null }`                                                                                                         | The item moved, with a wire's factory.                                    |
+| `warehouse`      | `StoreWarehouseDto`                                                                                            | The store whose stock it changed.                                                                               |
+| `kind`           | `StoreMovementKindValue`                                                                                       | `RECEIVE`, `ISSUE`, `ADJUST` or `TRANSFER`.                                                                     |
+| `change`         | `number`                                                                                                       | Signed: more than zero came in, less than zero went out.                                                        |
+| `quantity`       | `number`                                                                                                       | The size of the change, never negative.                                                                         |
+| `balanceAfter`   | `number`                                                                                                       | The store's stock right after it.                                                                               |
+| `unitPriceMinor` | `number                                                                                                        | null`                                                                                                           | The item's price when it was made, KWD fils; null when the item had none. |
+| `valueMinor`     | `number                                                                                                        | null`                                                                                                           | Its quantity at that price, KWD fils.                                     |
+| `transfer`       | `{ id: string; warehouse: StoreWarehouseDto } \| null`                                                         | For a transfer, the other store; null otherwise.                                                                |
+| `villa`          | `{ id: string; villaNumber: string } \| null`                                                                  | The villa an issue went to; null otherwise, or when the villa was deleted.                                      |
+| `supplier`       | `{ id: string; name: string } \| null`                                                                         | The supplier a receipt came from; null otherwise, or when the supplier was deleted (its name stays in `party`). |
+| `party`          | `string \| null`                                                                                               | The supplier of a receipt, or the person an issue went to.                                                      |
+| `reference`      | `string \| null`                                                                                               | An invoice or delivery note number, up to 60 characters.                                                        |
+| `note`           | `string \| null`                                                                                               | Up to 1,000 characters.                                                                                         |
+| `movedOn`        | `string`                                                                                                       | YYYY-MM-DD, the day it happened.                                                                                |
+| `createdBy`      | `{ id: string; name: string } \| null`                                                                         | Who recorded it; null for a user who has since been deleted.                                                    |
+| `createdAt`      | `string`                                                                                                       | ISO 8601 instant, UTC, when it was recorded.                                                                    |
+| `latest`         | `boolean`                                                                                                      | The item's last movement in its store (for a transfer, in both): the one that can be taken back.                |
 
 **Categories**
 
@@ -1986,19 +2008,19 @@ The items reference list, so adding an item picks it from the list (its name, ca
 
 <!-- body: createStoreMovementSchema -->
 
-| Field           | Required | Type                                          | Notes                                                                                     |
-| --------------- | -------- | --------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `itemId`        | Yes      | uuid                                          | An active item.                                                                           |
-| `warehouseId`   | Yes      | uuid                                          | The store it happens in (for a transfer, the store it leaves).                            |
-| `toWarehouseId` | No       | uuid or `null`                                | Only for a `TRANSFER`, and needed for one: the other store.                               |
-| `kind`          | Yes      | `RECEIVE`, `ISSUE`, `ADJUST`, `TRANSFER`      |                                                                                           |
-| `quantity`      | Yes      | number, two decimals                          | `RECEIVE`, `ISSUE`, `TRANSFER`: how much, more than zero. `ADJUST`: the count, 0 or more. |
-| `villaId`       | No       | uuid or `null`                                | Only for an `ISSUE`. An issue needs `villaId` or `party`.                                 |
-| `party`         | No       | text, up to 120 characters, or `null`/empty   | The supplier, or who received it.                                                         |
-| `supplierId` | No | uuid or `null` | Only for a `RECEIVE`: a supplier from the list. Its name goes in `party` unless `party` is sent. |
-| `reference`     | No       | text, up to 60 characters, or `null`/empty    |                                                                                           |
-| `note`          | No       | text, up to 1,000 characters, or `null`/empty |                                                                                           |
-| `movedOn`       | No       | date `YYYY-MM-DD`                             | Default today, in `APP_TIMEZONE`.                                                         |
+| Field           | Required | Type                                          | Notes                                                                                            |
+| --------------- | -------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `itemId`        | Yes      | uuid                                          | An active item.                                                                                  |
+| `warehouseId`   | Yes      | uuid                                          | The store it happens in (for a transfer, the store it leaves).                                   |
+| `toWarehouseId` | No       | uuid or `null`                                | Only for a `TRANSFER`, and needed for one: the other store.                                      |
+| `kind`          | Yes      | `RECEIVE`, `ISSUE`, `ADJUST`, `TRANSFER`      |                                                                                                  |
+| `quantity`      | Yes      | number, two decimals                          | `RECEIVE`, `ISSUE`, `TRANSFER`: how much, more than zero. `ADJUST`: the count, 0 or more.        |
+| `villaId`       | No       | uuid or `null`                                | Only for an `ISSUE`. An issue needs `villaId` or `party`.                                        |
+| `party`         | No       | text, up to 120 characters, or `null`/empty   | The supplier, or who received it.                                                                |
+| `supplierId`    | No       | uuid or `null`                                | Only for a `RECEIVE`: a supplier from the list. Its name goes in `party` unless `party` is sent. |
+| `reference`     | No       | text, up to 60 characters, or `null`/empty    |                                                                                                  |
+| `note`          | No       | text, up to 1,000 characters, or `null`/empty |                                                                                                  |
+| `movedOn`       | No       | date `YYYY-MM-DD`                             | Default today, in `APP_TIMEZONE`.                                                                |
 
 `GET /store/villas/:villaId/value` (`store:read`) answers `{ data: { valueMinor, unpriced } }`: what the store issued to the villa, at the price each issue was made at (KWD fils), and how many of those issues had no price.
 
@@ -2006,35 +2028,35 @@ The items reference list, so adding an item picks it from the list (its name, ca
 
 <!-- query: storeReportQuerySchema -->
 
-| Parameter | Type | Notes |
-| --- | --- | --- |
-| `warehouseId` | uuid | One store; missing: both. |
-| `from` | date `YYYY-MM-DD` | Moved on or after this day. |
-| `to` | date `YYYY-MM-DD` | Moved on or before this day. |
+| Parameter     | Type              | Notes                        |
+| ------------- | ----------------- | ---------------------------- |
+| `warehouseId` | uuid              | One store; missing: both.    |
+| `from`        | date `YYYY-MM-DD` | Moved on or after this day.  |
+| `to`          | date `YYYY-MM-DD` | Moved on or before this day. |
 
 #### `StoreUsageItemDto`
 
-| Field | Type | Notes |
-| --- | --- | --- |
-| `itemId` | `string` | uuid |
-| `name` | `string` | |
-| `unit` | `string` | |
-| `factory` | `string \| null` | A wire's factory. |
-| `received` | `number` | Received in the period. |
-| `issued` | `number` | Issued in the period. |
-| `receivedValueMinor` | `number` | KWD fils. |
-| `issuedValueMinor` | `number` | KWD fils. |
-| `unpriced` | `number` | Movements without a price. |
+| Field                | Type             | Notes                      |
+| -------------------- | ---------------- | -------------------------- |
+| `itemId`             | `string`         | uuid                       |
+| `name`               | `string`         |                            |
+| `unit`               | `string`         |                            |
+| `factory`            | `string \| null` | A wire's factory.          |
+| `received`           | `number`         | Received in the period.    |
+| `issued`             | `number`         | Issued in the period.      |
+| `receivedValueMinor` | `number`         | KWD fils.                  |
+| `issuedValueMinor`   | `number`         | KWD fils.                  |
+| `unpriced`           | `number`         | Movements without a price. |
 
 #### `StoreUsageVillaDto`
 
-| Field | Type | Notes |
-| --- | --- | --- |
-| `villaId` | `string` | uuid |
-| `villaNumber` | `string` | |
-| `issues` | `number` | Issues to the villa in the period. |
-| `issuedValueMinor` | `number` | KWD fils. |
-| `unpriced` | `number` | Issues without a price. |
+| Field              | Type     | Notes                              |
+| ------------------ | -------- | ---------------------------------- |
+| `villaId`          | `string` | uuid                               |
+| `villaNumber`      | `string` |                                    |
+| `issues`           | `number` | Issues to the villa in the period. |
+| `issuedValueMinor` | `number` | KWD fils.                          |
+| `unpriced`         | `number` | Issues without a price.            |
 
 **Count a whole store** `POST /store/counts` (`store:update`) answers `201 { data: { adjusted, unchanged } }`: every item whose stock in the store differs from what was counted gets a count movement (`ADJUST`), the others are left; all in one transaction.
 

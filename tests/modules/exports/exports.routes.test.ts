@@ -332,7 +332,7 @@ describe("access control", () => {
     const res = await download(`${path()}?format=xlsx`, employee("e@example.test"), "ar");
 
     expect(res.status).toBe(403);
-    expect(JSON.parse(res.body.toString())).toMatchObject({ code: "FORBIDDEN", message: "غير مسموح" });
+    expect(JSON.parse(res.body.toString())).toMatchObject({ code: "FORBIDDEN", message: "ليس لديك صلاحية لهذا الإجراء" });
   });
 
   it.each(endpoints)("%s: is not opened by any other permission", async (_name, path, needed) => {
@@ -399,7 +399,7 @@ describe("validation", () => {
 
     const body = JSON.parse(res.body.toString());
     expect(res.status).toBe(400);
-    expect(body).toMatchObject({ code: "VALIDATION_ERROR", message: "فشل التحقق" });
+    expect(body).toMatchObject({ code: "VALIDATION_ERROR", message: "تحقق من البيانات المدخلة" });
     expect(body.details).toContainEqual({ path: "format", message: "يجب أن تكون الصيغة xlsx أو pdf" });
   });
 
@@ -1311,7 +1311,7 @@ describe("the row cap", () => {
     expect(res.status).toBe(422);
     expect(body).toMatchObject({
       code: "EXPORT_TOO_LARGE",
-      message: "يحتوي هذا التصدير على أكثر من 10,000 سجل. قلّل نطاق الفلاتر وحاول مرة أخرى",
+      message: "يحتوي هذا التصدير على أكثر من 10,000 سجل. ضيّق التصفية وحاول مرة أخرى",
     });
     expect(res.headers["content-disposition"]).toBeUndefined();
     expect(exportAudits()).toHaveLength(0);

@@ -142,7 +142,7 @@ describe("GET /site-reports/export: access", () => {
     const res = await download("/site-reports/export?format=xlsx", employee("e@example.test"), "ar");
 
     expect(res.status).toBe(403);
-    expect(JSON.parse(res.body.toString())).toMatchObject({ code: "FORBIDDEN", message: "غير مسموح" });
+    expect(JSON.parse(res.body.toString())).toMatchObject({ code: "FORBIDDEN", message: "ليس لديك صلاحية لهذا الإجراء" });
   });
 
   it("is opened by site-reports:export alone: read and import do not open it, and it does not open the list", async () => {
@@ -396,7 +396,7 @@ describe("GET /site-reports/export: the request", () => {
     expect(res.status).toBe(422);
     expect(JSON.parse(res.body.toString())).toMatchObject({
       code: "EXPORT_TOO_LARGE",
-      message: "يحتوي هذا التصدير على أكثر من 10,000 سجل. قلّل نطاق الفلاتر وحاول مرة أخرى",
+      message: "يحتوي هذا التصدير على أكثر من 10,000 سجل. ضيّق التصفية وحاول مرة أخرى",
     });
     expect(exportAudits()).toHaveLength(0);
   });

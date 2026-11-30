@@ -125,7 +125,7 @@ describe("access control", () => {
       const res = await send(verb, path, { user: employee("e@example.test"), language: "ar", body: {} });
 
       expect(res.status).toBe(403);
-      expect(res.body).toMatchObject({ code: "FORBIDDEN", message: "غير مسموح" });
+      expect(res.body).toMatchObject({ code: "FORBIDDEN", message: "ليس لديك صلاحية لهذا الإجراء" });
     },
   );
 
@@ -407,7 +407,7 @@ describe("POST /daily-reports", () => {
       expect(res.status).toBe(400);
       expect(res.body.code).toBe("VALIDATION_ERROR");
       expect(res.body.details).toEqual([
-        { path: "reportDate", message: "لا يمكن أن يزيد تاريخ التقرير عن يوم واحد بعد اليوم" },
+        { path: "reportDate", message: "لا يمكن أن يكون تاريخ التقرير بعد يوم الغد" },
       ]);
       expect(dailyReportTables.reports).toHaveLength(0);
     });
@@ -468,7 +468,7 @@ describe("POST /daily-reports", () => {
     it("answers in Arabic on request", async () => {
       const res = await create({ notes: "x".repeat(5001) }, { language: "ar" });
 
-      expect(res.body.message).toBe("فشل التحقق");
+      expect(res.body.message).toBe("تحقق من البيانات المدخلة");
       expect(res.body.details[0].message).toBe("يجب ألا تزيد الملاحظات عن 5000 حرف");
     });
 
@@ -1101,7 +1101,7 @@ describe("GET /daily-reports", () => {
         {
           path: "villaId",
           message:
-            "لم يعد التقرير اليومي تابعًا لفيلا. صفِّ حسب contractorId أو preparedByEngineerId بدلاً من ذلك",
+            "لم يعد التقرير اليومي تابعًا لفيلا. صفِّ حسب contractorId أو preparedByEngineerId بدلًا من ذلك",
         },
       ]);
     });

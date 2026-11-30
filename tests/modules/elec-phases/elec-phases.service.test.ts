@@ -658,7 +658,7 @@ describe("remove", () => {
         statusCode: 409,
         code: "ELEC_PHASE_IN_USE",
         message:
-          "هذه المرحلة مستخدمة (تقدم الفلل أو الأعمال المفتوحة) ولا يمكن حذفها. قم بتعطيلها بدلاً من ذلك",
+          "هذه المرحلة مستخدمة (تقدم الفلل أو الأعمال المفتوحة) ولا يمكن حذفها. قم بتعطيلها بدلًا من ذلك",
       });
       expect(repo.delete).not.toHaveBeenCalled();
       expect(audit.record).not.toHaveBeenCalled();

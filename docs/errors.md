@@ -164,6 +164,7 @@ See [write-safety.md](write-safety.md).
 | `DELIVERY_NOTE_LIMIT`                 | 409    | Adding delivery note files beyond the 10 a delivery can have.                                                                                       |
 | `DELIVERY_NOTE_NOT_FOUND`             | 404    | Opening or removing the delivery note of a delivery that has none.                                                                                  |
 | `MAINTENANCE_NOT_FOUND`               | 404    | No such maintenance villa.                                                                                                                          |
+| `VILLA_NOTE_NOT_FOUND`                | 404    | No such important note of a villa.                                                                                                                  |
 | `OWNER_NOTE_NOT_FOUND`                | 404    | No such owner note.                                                                                                                                 |
 | `STORE_ITEM_NOT_FOUND`                | 404    | No such store item.                                                                                                                                 |
 | `STORE_ITEM_NAME_TAKEN`               | 409    | Another store item already has this name, whatever its case.                                                                                        |
@@ -175,8 +176,8 @@ See [write-safety.md](write-safety.md).
 | `STORE_MOVEMENT_NOT_LATEST`           | 409    | Taking back a store movement that is not the item's last one.                                                                                       |
 | `STORE_FACTORY_NOT_FOUND`             | 404    | No such store factory.                                                                                                                              |
 | `STORE_FACTORY_NAME_TAKEN`            | 409    | Another factory of the same category already has this name, whatever its case.                                                                      |
-| `STORE_SUPPLIER_NAME_TAKEN` | 409 | Another supplier already has this name, whatever its case. |
-| `STORE_SUPPLIER_NOT_FOUND` | 404 | No store supplier with this id. |
+| `STORE_SUPPLIER_NAME_TAKEN`           | 409    | Another supplier already has this name, whatever its case.                                                                                          |
+| `STORE_SUPPLIER_NOT_FOUND`            | 404    | No store supplier with this id.                                                                                                                     |
 | `STORE_FACTORY_IN_USE`                | 409    | Deleting a store factory that items come from.                                                                                                      |
 | `STORE_FACTORY_REQUIRED`              | 422    | A wire without a factory (on adding it, or changing its category or factory).                                                                       |
 | `STORE_FACTORY_WRONG_CATEGORY`        | 422    | A factory of another category, or a factory for an item that is not a wire.                                                                         |

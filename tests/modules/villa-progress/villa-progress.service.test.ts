@@ -147,7 +147,7 @@ describe("update", () => {
     expect(await failure(service.update(actor, VILLA, PHASE, { progress: 5 }, ctxAr))).toMatchObject({
       statusCode: 409,
       code: "ELEC_PHASE_INACTIVE",
-      message: "هذه المرحلة معطلة، لذلك لا يمكن تغيير نسبة الإنجاز فيها",
+      message: "مرحلة الكهرباء هذه غير نشطة، لذلك لا يمكن تغيير تقدّمها",
     });
     expect(repo.lockRow).not.toHaveBeenCalled();
     expect(repo.update).not.toHaveBeenCalled();
