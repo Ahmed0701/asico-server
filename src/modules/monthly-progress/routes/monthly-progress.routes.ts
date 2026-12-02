@@ -11,6 +11,8 @@ import { PERMISSIONS } from "../../../shared/constants/permissions.js";
 import { MonthlyProgressController } from "../controller/monthly-progress.controller.js";
 import {
   applicationQuerySchema,
+  contractorPaymentParams,
+  donePaymentsQuerySchema,
   applicationsQuerySchema,
   manualPaymentSchema,
   monthlyProgressQuerySchema,
@@ -47,6 +49,16 @@ monthlyProgressRouter.get(
   controller.paymentApplications,
 );
 
+// The Done Payments page: the payments made, month by month, grouped by contractor (payments:read).
+monthlyProgressRouter.get(
+  "/progress-payments/done",
+  auth,
+  requirePermission(PERMISSIONS.PAYMENTS_READ),
+  denyEngineerScope,
+  validate(donePaymentsQuerySchema, "query"),
+  controller.donePayments,
+);
+
 // A villa's payment history, the latest first, and what is owed now (payments:read).
 monthlyProgressRouter.get(
   "/villas/:villaId/progress-payments",
@@ -77,6 +89,16 @@ monthlyProgressRouter.post(
   denyEngineerScope,
   validate(villaPaymentParams, "params"),
   controller.pay,
+);
+// Pays every villa of one contractor what it is owed now, all in one transaction: the contractor's month
+// (payments:create).
+monthlyProgressRouter.post(
+  "/contractors/:contractorId/progress-payments",
+  auth,
+  requirePermission(PERMISSIONS.PAYMENTS_CREATE),
+  denyEngineerScope,
+  validate(contractorPaymentParams, "params"),
+  controller.payContractor,
 );
 // Payments made before the system, for any villas, from an Excel file: the template and the upload share the permission
 // and the rate limit. The Idempotency-Key is required, so a retried upload never imports twice.

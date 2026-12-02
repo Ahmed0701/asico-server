@@ -45,6 +45,7 @@ export const manualPaymentSchema = z.strictObject({
 });
 
 export const villaPaymentParams = z.strictObject({ villaId: uuid });
+export const contractorPaymentParams = z.strictObject({ contractorId: uuid });
 export const paymentParams = z.strictObject({ id: uuid });
 
 // The file a Payment Application form comes as: Excel (the default) or PDF.
@@ -57,6 +58,15 @@ export const applicationsQuerySchema = monthlyProgressQuerySchema
   .omit({ page: true, limit: true })
   .extend({ format: applicationFormat.default("xlsx") });
 
+// The Done Payments page: the month to show ("2026-12"); the latest with payments when it is left out.
+export const donePaymentsQuerySchema = z.strictObject({
+  month: z
+    .string()
+    .regex(/^\d{4}-(0[1-9]|1[0-2])$/, { error: "validation.monthInvalid" })
+    .optional(),
+});
+
+export type DonePaymentsQuery = z.output<typeof donePaymentsQuerySchema>;
 export type ApplicationQuery = z.output<typeof applicationQuerySchema>;
 export type ApplicationsQuery = z.output<typeof applicationsQuerySchema>;
 export type ManualPaymentBody = z.output<typeof manualPaymentSchema>;

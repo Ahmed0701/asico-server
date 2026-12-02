@@ -455,4 +455,64 @@ describe.skipIf(!RUN)("monthly payments on a real database (scratch schema)", ()
       "export.payment-applications",
     ]);
   });
+
+  it("pays a contractor's month: every one of its villas owed money, in one go, and then nothing is owed", async () => {
+    await q(
+      `INSERT INTO "Villa" ("id","villaNumber","block","plot","civilEngineerId","createdById","areaId","contractorId","updatedAt")
+       VALUES ('v20','V-20','B1','20','eng','admin','area','c1',now())`,
+    );
+    await q(
+      `INSERT INTO "VillaFinance" ("villaId","workOrderMinor","updatedAt") VALUES ('v20',2000000,now())`,
+    );
+    await works.create(
+      admin,
+      { villaId: "v20", elecPhaseId: PH_A, progress: 100, status: "DONE" } as never,
+      ctx,
+    );
+
+    const result = await service.payContractor(admin, "c1", ctx);
+    const v20 = result.payments.find(
+      (payment) => payment.ratio === 40 && payment.workOrderMinor === 2_000_000,
+    );
+    expect(v20?.amountMinor).toBe(800_000);
+    expect(result.count).toBe(result.payments.length);
+    expect(result.totalMinor).toBe(result.payments.reduce((sum, payment) => sum + payment.amountMinor, 0));
+    const audited = await q(
+      `SELECT count(*)::int AS n FROM "AuditLog" WHERE "action" = 'progress_payment.create' AND "entityId" = 'v20'`,
+    );
+    expect(audited.rows[0].n).toBe(1);
+
+    await expect(service.payContractor(admin, "c1", ctx)).rejects.toMatchObject({ code: "NOTHING_TO_PAY" });
+    await expect(
+      service.payContractor(admin, "00000000-0000-4000-8000-000000000000", ctx),
+    ).rejects.toMatchObject({
+      code: "CONTRACTOR_NOT_FOUND",
+    });
+  });
+
+  it("lists the done payments by month, then by contractor and villa, each from the payment before it", async () => {
+    const done = await service.donePayments(undefined);
+    expect(done.months.length).toBeGreaterThan(0);
+    // The latest month first, and it is the one shown.
+    expect(done.month).toBe(done.months[0]!.month);
+    expect([...done.months].map((m) => m.month)).toEqual(
+      [...done.months]
+        .map((m) => m.month)
+        .sort()
+        .reverse(),
+    );
+    const shown = done.months[0]!;
+    expect(done.totalMinor).toBe(shown.totalMinor);
+    expect(done.groups.reduce((sum, group) => sum + group.count, 0)).toBe(shown.count);
+    // Contractors by name, the villas with none last; each group adds up.
+    const named = done.groups.filter((group) => group.contractor).map((group) => group.contractor!.name);
+    expect(named).toEqual([...named].sort());
+    for (const group of done.groups) {
+      expect(group.totalMinor).toBe(group.payments.reduce((sum, payment) => sum + payment.amountMinor, 0));
+      for (const payment of group.payments) expect(payment.fromRatio).toBeLessThan(payment.ratio);
+    }
+    // A month with no payment is empty, not an error.
+    const empty = await service.donePayments("2001-01");
+    expect(empty).toMatchObject({ month: "2001-01", totalMinor: 0, groups: [] });
+  });
 });

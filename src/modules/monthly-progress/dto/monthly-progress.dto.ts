@@ -68,6 +68,39 @@ export type MonthlyProgressItemDto = {
   dueMinor: number;
 };
 
+// The Done Payments page: the months with payments (the latest first), and one month's payments grouped by
+// contractor (by name; the villas with no contractor last), each group by villa number.
+export type DonePaymentMonthDto = { month: string; count: number; totalMinor: number };
+
+export type DonePaymentDto = {
+  id: string;
+  villa: { id: string; villaNumber: string; location: string };
+  // The progress it covered: from the villa's payment before it, up to its own.
+  fromRatio: number;
+  ratio: number;
+  amountMinor: number;
+  workOrderMinor: number;
+  paidAt: string;
+  paidBy: { id: string; name: string } | null;
+  manual: boolean;
+  note: string | null;
+};
+
+export type DonePaymentGroupDto = {
+  contractor: { id: string; name: string } | null;
+  count: number;
+  totalMinor: number;
+  payments: DonePaymentDto[];
+};
+
+export type DonePaymentsDto = {
+  months: DonePaymentMonthDto[];
+  // The month shown ("2026-12"); null when no payment was ever made.
+  month: string | null;
+  totalMinor: number;
+  groups: DonePaymentGroupDto[];
+};
+
 // One contractor: its villas with something owed, and the total.
 export type MonthlyContractorDueDto = {
   contractor: { id: string; name: string } | null;

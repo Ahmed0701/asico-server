@@ -47,6 +47,27 @@ const paymentSelect = {
 
 export type PaymentRow = Prisma.ProgressPaymentGetPayload<{ select: typeof paymentSelect }>;
 
+export type DonePaymentRow = {
+  id: string;
+  villaId: string;
+  villaNumber: string;
+  areaName: string;
+  block: string;
+  plot: string;
+  contractorId: string | null;
+  contractorName: string | null;
+  ratioTenths: number;
+  fromTenths: number;
+  amountMinor: bigint;
+  workOrderMinor: bigint;
+  paidAt: Date;
+  paidById: string | null;
+  paidByName: string | null;
+  manual: boolean;
+  note: string | null;
+  month: string;
+};
+
 export type ApplicationFacts = {
   villaNumber: string;
   plot: string;
@@ -210,6 +231,33 @@ export class MonthlyProgressRepository {
     );
   }
 
+  // Every payment with the month it was made in (in the time zone given) and the progress paid up to before it (the
+  // villa's payment just before it, by date): the Done Payments page.
+  async donePayments(timeZone: string, db: Db = prisma): Promise<DonePaymentRow[]> {
+    return db.$queryRaw<DonePaymentRow[]>(Prisma.sql`
+      SELECT p."id", p."villaId", v."villaNumber", a."name" AS "areaName", v."block", v."plot",
+             p."contractorId", c."name" AS "contractorName", p."ratioTenths",
+             COALESCE(LAG(p."ratioTenths") OVER (PARTITION BY p."villaId" ORDER BY p."paidAt", p."id"), 0) AS "fromTenths",
+             p."amountMinor", p."workOrderMinor", p."paidAt", p."paidById", u."name" AS "paidByName", p."manual", p."note",
+             to_char(p."paidAt" AT TIME ZONE ${timeZone}, 'YYYY-MM') AS "month"
+      FROM "ProgressPayment" p
+      JOIN "Villa" v ON v."id" = p."villaId"
+      JOIN "Area" a ON a."id" = v."areaId"
+      LEFT JOIN "Contractor" c ON c."id" = p."contractorId"
+      LEFT JOIN "User" u ON u."id" = p."paidById"${andVillaScope("v")}
+    `);
+  }
+
+  // The villas of one contractor, by villa number (in the villa scope).
+  async villaIdsOfContractor(contractorId: string, db: Db = prisma): Promise<string[]> {
+    const villas = await db.villa.findMany({
+      where: { contractorId },
+      select: { id: true },
+      orderBy: { villaNumber: "asc" },
+    });
+    return villas.map((villa) => villa.id);
+  }
+
   // A contractor's Civil ID; null: none entered, or no such contractor.
   async contractorCivilId(id: string, db: Db = prisma): Promise<string | null> {
     return (await db.contractor.findUnique({ where: { id }, select: { civilId: true } }))?.civilId ?? null;
@@ -287,7 +335,7 @@ export class MonthlyProgressRepository {
     });
   }
 
-  async contractorExists(id: string, db: Db): Promise<boolean> {
+  async contractorExists(id: string, db: Db = prisma): Promise<boolean> {
     return (await db.contractor.count({ where: { id } })) > 0;
   }
 

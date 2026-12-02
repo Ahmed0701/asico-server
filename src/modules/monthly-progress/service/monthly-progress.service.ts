@@ -16,6 +16,9 @@ import {
   type ProgressPaymentDto,
   type VillaPaymentHistoryDto,
   type VillaPaymentHistoryItemDto,
+  type DonePaymentGroupDto,
+  type DonePaymentMonthDto,
+  type DonePaymentsDto,
 } from "../dto/monthly-progress.dto.js";
 import { MonthlyProgressRepository, type PaymentRow } from "../repository/monthly-progress.repository.js";
 import type { ManualPaymentBody, MonthlyProgressQuery } from "../validators/monthly-progress.validators.js";
@@ -504,9 +507,28 @@ export class MonthlyProgressService {
       group.forms.push(data);
       groups.set(key, group);
     }
-    const month = MONTH_NAME.format(date);
     const zip = new JSZip();
+    for (const file of await this.contractorFiles(groups, date, format)) zip.file(file.name, file.bytes);
+    const bytes = await zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
+    return {
+      filename: `elecico-payment-applications-${formatDate(date)}.zip`,
+      contentType: "application/zip",
+      write: async (out) => {
+        out.end(bytes);
+        return { rows: items.length };
+      },
+    };
+  }
+
+  // Each contractor's file of forms, named after it and the month: its villas one tab (or one PDF page) each.
+  private async contractorFiles(
+    groups: Map<string, { contractor: string; forms: PaymentApplicationData[] }>,
+    date: Date,
+    format: ApplicationFormat,
+  ): Promise<{ name: string; bytes: Buffer }[]> {
+    const month = MONTH_NAME.format(date);
     const usedNames = new Set<string>();
+    const files: { name: string; bytes: Buffer }[] = [];
     for (const { contractor, forms } of groups.values()) {
       let name = `${fileSafe(contractor)} - ${month}`;
       for (let n = 2; usedNames.has(name.toLowerCase()); n += 1)
@@ -518,17 +540,9 @@ export class MonthlyProgressService {
           : await fillPaymentApplicationWorkbook(
               forms.map((form) => ({ title: form.villaNumber, data: form })),
             );
-      zip.file(`${name}.${format}`, bytes);
+      files.push({ name: `${name}.${format}`, bytes });
     }
-    const bytes = await zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
-    return {
-      filename: `elecico-payment-applications-${formatDate(date)}.zip`,
-      contentType: "application/zip",
-      write: async (out) => {
-        out.end(bytes);
-        return { rows: items.length };
-      },
-    };
+    return files;
   }
 
   private auditApplication(
@@ -556,15 +570,126 @@ export class MonthlyProgressService {
   // The payment records the progress paid up to, so the next amount due starts from it. The villa is locked, so two
   // payments of it take turns and the second finds nothing left to pay.
   async pay(actor: Actor, villaId: string, ctx: RequestContext): Promise<ProgressPaymentDto> {
+    const progress = await this.history.current();
     const row = await this.repository.transaction(async (tx) => {
+      const outcome = await this.payVilla(actor, villaId, progress, ctx, tx);
+      if (outcome === "no-villa") throw villaNotFound(ctx);
+      if (outcome === "no-work-order") throw workOrderMissing(ctx);
+      if (outcome === "nothing") throw nothingToPay(ctx);
+      return outcome;
+    });
+    return toPaymentDto(row);
+  }
+
+  // The Done Payments page: the months that have payments, the latest first, and the payments of one month (the latest
+  // when none is asked for), grouped by contractor, then by villa number. The month follows the app's time zone.
+  async donePayments(month: string | undefined): Promise<DonePaymentsDto> {
+    const rows = await this.repository.donePayments(this.policy.timeZone);
+    const byMonth = new Map<string, DonePaymentMonthDto>();
+    for (const row of rows) {
+      const entry = byMonth.get(row.month) ?? { month: row.month, count: 0, totalMinor: 0 };
+      entry.count += 1;
+      entry.totalMinor += Number(row.amountMinor);
+      byMonth.set(row.month, entry);
+    }
+    const months = [...byMonth.values()].sort((a, b) => b.month.localeCompare(a.month));
+    const shown = month ?? months[0]?.month ?? null;
+    const groups = new Map<string, DonePaymentGroupDto>();
+    for (const row of rows) {
+      if (row.month !== shown) continue;
+      const key = row.contractorId ?? "";
+      const group = groups.get(key) ?? {
+        contractor: row.contractorId ? { id: row.contractorId, name: row.contractorName ?? "" } : null,
+        count: 0,
+        totalMinor: 0,
+        payments: [],
+      };
+      group.count += 1;
+      group.totalMinor += Number(row.amountMinor);
+      group.payments.push({
+        id: row.id,
+        villa: {
+          id: row.villaId,
+          villaNumber: row.villaNumber,
+          location: locationOf(row.areaName, row.block, row.plot),
+        },
+        fromRatio: row.fromTenths / 10,
+        ratio: row.ratioTenths / 10,
+        amountMinor: Number(row.amountMinor),
+        workOrderMinor: Number(row.workOrderMinor),
+        paidAt: row.paidAt.toISOString(),
+        paidBy: row.paidById ? { id: row.paidById, name: row.paidByName ?? "" } : null,
+        manual: row.manual,
+        note: row.note,
+      });
+      groups.set(key, group);
+    }
+    const sorted = [...groups.values()].sort((a, b) => {
+      if (!a.contractor !== !b.contractor) return a.contractor ? -1 : 1;
+      return collator.compare(a.contractor?.name ?? "", b.contractor?.name ?? "");
+    });
+    for (const group of sorted) {
+      group.payments.sort(
+        (a, b) =>
+          collator.compare(a.villa.villaNumber, b.villa.villaNumber) || a.paidAt.localeCompare(b.paidAt),
+      );
+    }
+    return {
+      months,
+      month: shown,
+      totalMinor: sorted.reduce((sum, group) => sum + group.totalMinor, 0),
+      groups: sorted,
+    };
+  }
+
+  // Pays every villa of one contractor what it is owed now, in one go: the contractor's month. Each villa gets the same
+  // payment (and audit entry) as when it is paid alone; a villa with nothing owed, or without a Work Order Value, is left
+  // out. All or nothing: the villas are locked and paid in one transaction. Nothing owed at all is NOTHING_TO_PAY.
+  async payContractor(
+    actor: Actor,
+    contractorId: string,
+    ctx: RequestContext,
+  ): Promise<{ count: number; totalMinor: number; payments: ProgressPaymentDto[] }> {
+    if (!(await this.repository.contractorExists(contractorId))) {
+      throw new AppError(404, t(ctx.locale, "errors.contractorNotFound"), "CONTRACTOR_NOT_FOUND");
+    }
+    const progress = await this.history.current();
+    const villaIds = await this.repository.villaIdsOfContractor(contractorId);
+    const rows = await this.repository.transaction(async (tx) => {
+      const paidRows: PaymentRow[] = [];
+      for (const villaId of villaIds) {
+        const outcome = await this.payVilla(actor, villaId, progress, ctx, tx);
+        if (typeof outcome !== "string") paidRows.push(outcome);
+      }
+      if (paidRows.length === 0) throw nothingToPay(ctx);
+      return paidRows;
+    });
+    const payments = rows.map(toPaymentDto);
+    return {
+      count: payments.length,
+      totalMinor: payments.reduce((sum, payment) => sum + payment.amountMinor, 0),
+      payments,
+    };
+  }
+
+  // One villa's payment, inside the caller's transaction: what it is owed now (the progress since its last payment times
+  // its Work Order Value), recorded and audited. Or why there is nothing to record.
+  private async payVilla(
+    actor: Actor,
+    villaId: string,
+    progress: ReadonlyMap<string, number>,
+    ctx: RequestContext,
+    tx: Parameters<Parameters<MonthlyProgressRepository["transaction"]>[0]>[0],
+  ): Promise<PaymentRow | "no-villa" | "no-work-order" | "nothing"> {
+    {
       const villa = await this.repository.lockVillaForPayment(villaId, tx);
-      if (!villa) throw villaNotFound(ctx);
-      if (villa.workOrderMinor === null) throw workOrderMissing(ctx);
-      const current = round1((await this.history.current()).get(villaId) ?? 0);
+      if (!villa) return "no-villa";
+      if (villa.workOrderMinor === null) return "no-work-order";
+      const current = round1(progress.get(villaId) ?? 0);
       const last = await this.repository.latestPayment(villaId, tx);
       const paid = last ? last.ratioTenths / 10 : 0;
       const unpaid = round1(current - paid);
-      if (unpaid <= 0) throw nothingToPay(ctx);
+      if (unpaid <= 0) return "nothing";
       const workOrderMinor = Number(villa.workOrderMinor);
       const created = await this.repository.createPayment(
         {
@@ -595,8 +720,7 @@ export class MonthlyProgressService {
         }),
       );
       return created;
-    });
-    return toPaymentDto(row);
+    }
   }
 
   // Enters a payment made before the system: its day (not after today), the progress it paid up to and the amount paid.

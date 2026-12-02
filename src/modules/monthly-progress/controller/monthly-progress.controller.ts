@@ -8,6 +8,7 @@ import { actorOf, contextOf } from "../../../core/middleware/requestContext.js";
 import { MonthlyProgressService } from "../service/monthly-progress.service.js";
 import type {
   ApplicationQuery,
+  DonePaymentsQuery,
   ApplicationsQuery,
   ManualPaymentBody,
   MonthlyProgressQuery,
@@ -111,6 +112,19 @@ export class MonthlyProgressController {
     const { villaId } = req.validated.params as { villaId: string };
     const payment = await this.service.pay(actorOf(req), villaId, contextOf(req));
     res.status(201).json({ data: payment });
+  };
+
+  // The Done Payments page: one month's payments, by contractor.
+  donePayments = async (req: Request, res: Response): Promise<void> => {
+    const { month } = req.validated.query as DonePaymentsQuery;
+    res.status(200).json({ data: await this.service.donePayments(month) });
+  };
+
+  // Pays every villa of a contractor what it is owed now: its month.
+  payContractor = async (req: Request, res: Response): Promise<void> => {
+    const { contractorId } = req.validated.params as { contractorId: string };
+    const result = await this.service.payContractor(actorOf(req), contractorId, contextOf(req));
+    res.status(201).json({ data: result });
   };
 
   addManual = async (req: Request, res: Response): Promise<void> => {

@@ -439,27 +439,30 @@ export class VillasRepository {
     if (!row) {
       return null;
     }
-    const active = await db.elecPhase.findMany({
-      where: { status: "ACTIVE" },
-      select: {
-        id: true,
-        name: true,
-        sortOrder: true,
-        progressRatio: true,
-        villaProgress: { where: { villaId: id }, select: { progress: true, version: true } },
-      },
-      orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
-    });
-    // A phase's progress is read from the villa's open works filed under it (phaseProgressOf, the twin of PHASE_PROGRESS).
-    const openWorks = await db.workItem.findMany({
-      where: { villaId: id },
-      select: {
-        elecPhaseId: true,
-        progress: true,
-        progressUpdatedAt: true,
-        progressUpdatedBy: { select: { id: true, name: true } },
-      },
-    });
+    // The active phases and the villa's open works do not depend on each other: both are read at once.
+    const [active, openWorks] = await Promise.all([
+      db.elecPhase.findMany({
+        where: { status: "ACTIVE" },
+        select: {
+          id: true,
+          name: true,
+          sortOrder: true,
+          progressRatio: true,
+          villaProgress: { where: { villaId: id }, select: { progress: true, version: true } },
+        },
+        orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+      }),
+      // A phase's progress is read from the villa's open works filed under it (phaseProgressOf, the twin of PHASE_PROGRESS).
+      db.workItem.findMany({
+        where: { villaId: id },
+        select: {
+          elecPhaseId: true,
+          progress: true,
+          progressUpdatedAt: true,
+          progressUpdatedBy: { select: { id: true, name: true } },
+        },
+      }),
+    ]);
     const phases = active.map((phase): VillaPhaseRow => ({
       elecPhaseId: phase.id,
       name: phase.name,
