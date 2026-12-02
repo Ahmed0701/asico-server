@@ -83,6 +83,7 @@ function listRow(overrides: Partial<VillaListRow> = {}): VillaListRow {
     id: "villa-1",
     villaNumber: "P-001",
     ownerName: null,
+    workOrderNumber: null,
     villaType: null,
     areaId: AREA,
     area: { name: "New Cairo" },
@@ -118,6 +119,7 @@ function snapshotRow(overrides: Partial<VillaSnapshotRow> = {}): VillaSnapshotRo
   return {
     villaNumber: "P-001",
     ownerName: null,
+    workOrderNumber: null,
     villaType: null,
     areaId: AREA,
     block: "B1",
@@ -277,6 +279,7 @@ describe("list", () => {
       id: "villa-1",
       villaNumber: "P-001",
       ownerName: "Hala Samir",
+      workOrderNumber: null,
       villaType: null,
       area: "New Cairo",
       areaId: AREA,
@@ -1337,7 +1340,11 @@ describe("update", () => {
         service.update(actor, "villa-1", { targetDate: new Date("2026-01-04T00:00:00.000Z") }, ctxAr),
       );
 
-      expect(err).toMatchObject({ statusCode: 400, code: "VALIDATION_ERROR", message: "تحقق من البيانات المدخلة" });
+      expect(err).toMatchObject({
+        statusCode: 400,
+        code: "VALIDATION_ERROR",
+        message: "تحقق من البيانات المدخلة",
+      });
       expect(err.details).toEqual([
         { path: "targetDate", message: "يجب ألا يكون التاريخ المستهدف قبل تاريخ البدء" },
       ]);

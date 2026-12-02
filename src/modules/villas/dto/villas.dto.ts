@@ -58,6 +58,7 @@ export type VillaListItemDto = {
   id: string;
   villaNumber: string;
   ownerName: string | null;
+  workOrderNumber: string | null;
   // How the villa is built; null when it has not been set.
   villaType: VillaTypeValue | null;
   // The area's name, with its id beside it.
@@ -134,6 +135,7 @@ export type MarkSnapshot = Record<string, string | null>;
 export type VillaSnapshot = {
   villaNumber: string;
   ownerName: string | null;
+  workOrderNumber: string | null;
   villaType: VillaTypeValue | null;
   areaId: string;
   block: string;

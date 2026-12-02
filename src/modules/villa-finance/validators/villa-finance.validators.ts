@@ -27,11 +27,25 @@ const share = z
   .nullable()
   .optional();
 
+// The villa's work order (or contract) number, for the Payment Application form: digits only, 1 to 20 of them. Empty
+// or null clears it.
+const workOrderNumber = z
+  .preprocess(
+    (value) => (typeof value === "string" && value.trim() === "" ? null : value),
+    z
+      .string({ error: "validation.workOrderNumberInvalid" })
+      .trim()
+      .regex(/^\d{1,20}$/, { error: "validation.workOrderNumberInvalid" })
+      .nullable(),
+  )
+  .optional();
+
 // Only what is sent changes; at least one. The budget is the villa's own (saved in KWD).
 export const putVillaFinanceSchema = z
   .strictObject({
     budgetMinor: amount,
     workOrderMinor: amount,
+    workOrderNumber,
     salaryShareBp: share,
     materialsMinor: amount,
     pettyCashMinor: amount,

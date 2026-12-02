@@ -20,6 +20,7 @@ const select = {
   name: true,
   phone: true,
   email: true,
+  civilId: true,
   status: true,
   version: true,
   createdAt: true,
@@ -138,7 +139,13 @@ export class ContractorsRepository {
   }
 
   create(
-    data: { name: string; phone: string; email: string | null; status: PartyStatusValue },
+    data: {
+      name: string;
+      phone: string;
+      email: string | null;
+      civilId?: string | null;
+      status: PartyStatusValue;
+    },
     db: Db = prisma,
   ): Promise<ContractorRow> {
     return db.contractor.create({ data, select });
@@ -176,7 +183,13 @@ export class ContractorsRepository {
   async update(
     id: string,
     version: number,
-    data: { name?: string; phone?: string; email?: string | null; status?: PartyStatusValue },
+    data: {
+      name?: string;
+      phone?: string;
+      email?: string | null;
+      civilId?: string | null;
+      status?: PartyStatusValue;
+    },
     db: Db = prisma,
   ): Promise<ContractorRow | null> {
     const { count } = await db.contractor.updateMany({

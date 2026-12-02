@@ -242,8 +242,7 @@ describe("POST /users/:id/reset-password", () => {
       expect(failed.status).toBe(502);
       expect(failed.body).toMatchObject({
         code: "EMAIL_DELIVERY_FAILED",
-        message:
-          "تعذر إرسال رسالة إعادة التعيين. تم تسجيل خروج المستخدم من جميع جلساته. حاول مرة أخرى.",
+        message: "تعذر إرسال رسالة إعادة التعيين. تم تسجيل خروج المستخدم من جميع جلساته. حاول مرة أخرى.",
       });
       expect(liveSessions(user.id)).toHaveLength(0);
       expect(store.auditRows).toHaveLength(1);

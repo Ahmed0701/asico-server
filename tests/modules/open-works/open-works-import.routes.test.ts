@@ -1642,7 +1642,10 @@ describe("POST /open-works/import: the rate limit", () => {
     const third = await upload(await one({ phase: "Ceiling Piping", progress: 3 }), { user, language: "ar" });
 
     expect([first.status, second.status, third.status]).toEqual([201, 201, 429]);
-    expect(third.body).toMatchObject({ code: "TOO_MANY_REQUESTS", message: "طلبات كثيرة، حاول مرة أخرى بعد قليل" });
+    expect(third.body).toMatchObject({
+      code: "TOO_MANY_REQUESTS",
+      message: "طلبات كثيرة، حاول مرة أخرى بعد قليل",
+    });
     expect(created()).toHaveLength(2);
   });
 

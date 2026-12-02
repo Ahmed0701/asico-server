@@ -73,4 +73,14 @@ export const permissionCodes = z
   .transform((codes) => [...new Set(codes)]);
 
 // Route params for `/something/:id`.
+// A Kuwaiti Civil ID: 12 digits. An empty value clears it (null).
+export const civilId = z.preprocess(
+  (value) => (typeof value === "string" && value.trim() === "" ? null : value),
+  z
+    .string({ error: "validation.civilIdInvalid" })
+    .trim()
+    .regex(/^\d{12}$/, { error: "validation.civilIdInvalid" })
+    .nullable(),
+);
+
 export const idParams = z.strictObject({ id: z.uuid({ error: "validation.idInvalid" }) });

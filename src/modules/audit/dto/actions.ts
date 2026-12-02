@@ -55,6 +55,8 @@ export const ACTION_LABEL_KEYS = {
   "export.material-deliveries": "actions.export.material-deliveries",
   "export.payments": "actions.export.payments",
   "export.progress-payments": "actions.export.progress-payments",
+  "export.payment-application": "actions.export.payment-application",
+  "export.payment-applications": "actions.export.payment-applications",
   "export.material-balance": "actions.export.material-balance",
   "export.small-works": "actions.export.small-works",
   "export.villas": "actions.export.villas",

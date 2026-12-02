@@ -31,6 +31,7 @@ export function toListItemDto(row: VillaListRow): VillaListItemDto {
     id: row.id,
     villaNumber: row.villaNumber,
     ownerName: row.ownerName,
+    workOrderNumber: row.workOrderNumber,
     villaType: row.villaType,
     area: row.area.name,
     areaId: row.areaId,
@@ -110,10 +111,14 @@ export function toDetailDto(row: VillaDetailRow): VillaDetailDto {
 }
 
 // What audit entries record about a villa: plain values, dates as YYYY-MM-DD, the budget as a number.
-export function toSnapshot(row: VillaSnapshotRow): VillaSnapshot {
+// A villa made without a work order number (an import) has none.
+export function toSnapshot(
+  row: Omit<VillaSnapshotRow, "workOrderNumber"> & { workOrderNumber?: string | null },
+): VillaSnapshot {
   return {
     villaNumber: row.villaNumber,
     ownerName: row.ownerName,
+    workOrderNumber: row.workOrderNumber ?? null,
     villaType: row.villaType,
     areaId: row.areaId,
     block: row.block,

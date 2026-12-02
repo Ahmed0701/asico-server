@@ -47,6 +47,7 @@ export type StoredVilla = {
   id: string;
   villaNumber: string;
   ownerName: string | null;
+  workOrderNumber?: string | null;
   villaType: "ACICO_SYSTEM" | "CONVENTIONAL" | null;
   areaId: string;
   block: string;
@@ -240,6 +241,7 @@ function toListRow(villa: StoredVilla): VillaListRow {
     id: villa.id,
     villaNumber: villa.villaNumber,
     ownerName: villa.ownerName,
+    workOrderNumber: villa.workOrderNumber ?? null,
     villaType: villa.villaType,
     areaId: villa.areaId,
     area: { name: areaNameOf(villa.areaId) },
@@ -564,6 +566,7 @@ export class InMemoryVillasRepository implements VillasRepository {
     return {
       villaNumber: p.villaNumber,
       ownerName: p.ownerName,
+      workOrderNumber: p.workOrderNumber ?? null,
       villaType: p.villaType,
       areaId: p.areaId,
       block: p.block,

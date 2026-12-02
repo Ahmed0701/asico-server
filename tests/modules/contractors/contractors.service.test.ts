@@ -37,6 +37,7 @@ function row(overrides: Partial<ContractorRow> = {}, villas = 0): ContractorRow 
     name: "Nile Builders",
     phone: "+20 100 123 4567",
     email: null,
+    civilId: null,
     status: "ACTIVE",
     version: 1,
     createdAt: CREATED,
@@ -139,6 +140,7 @@ describe("list", () => {
       name: "Nile Builders",
       phone: "+20 100 123 4567",
       email: null,
+      civilId: null,
       status: "ACTIVE",
       villaCount: 3,
       version: 1,
@@ -181,7 +183,7 @@ describe("list", () => {
     const { items } = await service.list(query());
 
     expect(items[0]).toMatchObject({ email: "a@b.test", status: "INACTIVE" });
-    expect(items[1]).toMatchObject({ email: null, status: "ACTIVE" });
+    expect(items[1]).toMatchObject({ email: null, civilId: null, status: "ACTIVE" });
   });
 
   it.each([
@@ -467,17 +469,17 @@ describe("create", () => {
     const dto = await service.create(actor, { name: "Nile Builders", phone: "0100 123 4567" }, ctx);
 
     expect(repo.create).toHaveBeenCalledWith(
-      { name: "Nile Builders", phone: "0100 123 4567", email: null, status: "ACTIVE" },
+      { name: "Nile Builders", phone: "0100 123 4567", email: null, civilId: null, status: "ACTIVE" },
       tx,
     );
-    expect(dto).toMatchObject({ id: "new-con", villaCount: 0, email: null, status: "ACTIVE" });
+    expect(dto).toMatchObject({ id: "new-con", villaCount: 0, email: null, civilId: null, status: "ACTIVE" });
     expect(auditCalls()[0]?.[0]).toBe(tx);
     expect(auditEntry()).toMatchObject({
       action: "contractor.create",
       entity: "Contractor",
       actorId: "admin-1",
       entityId: "new-con",
-      after: { name: "Nile Builders", phone: "0100 123 4567", email: null, status: "ACTIVE" },
+      after: { name: "Nile Builders", phone: "0100 123 4567", email: null, civilId: null, status: "ACTIVE" },
       ip: "203.0.113.5",
       userAgent: "vitest",
       requestId: "req-1",
@@ -487,24 +489,42 @@ describe("create", () => {
   it("stores the email and status that were sent, and audits them", async () => {
     const dto = await service.create(
       actor,
-      { name: "Nile Builders", phone: "0100 123 4567", email: "office@nile.test", status: "INACTIVE" },
+      {
+        name: "Nile Builders",
+        phone: "0100 123 4567",
+        email: "office@nile.test",
+        civilId: null,
+        status: "INACTIVE",
+      },
       ctx,
     );
 
     expect(repo.create).toHaveBeenCalledWith(
-      { name: "Nile Builders", phone: "0100 123 4567", email: "office@nile.test", status: "INACTIVE" },
+      {
+        name: "Nile Builders",
+        phone: "0100 123 4567",
+        email: "office@nile.test",
+        civilId: null,
+        status: "INACTIVE",
+      },
       tx,
     );
-    expect(dto).toMatchObject({ email: "office@nile.test", status: "INACTIVE" });
+    expect(dto).toMatchObject({ email: "office@nile.test", civilId: null, status: "INACTIVE" });
     expect(auditEntry()).toMatchObject({
-      after: { name: "Nile Builders", phone: "0100 123 4567", email: "office@nile.test", status: "INACTIVE" },
+      after: {
+        name: "Nile Builders",
+        phone: "0100 123 4567",
+        email: "office@nile.test",
+        civilId: null,
+        status: "INACTIVE",
+      },
     });
   });
 
   it("stores no email (null) when the body sends null", async () => {
     await service.create(actor, { name: "N", phone: "0100 123 4567", email: null }, ctx);
 
-    expect(repo.create.mock.calls[0]?.[0]).toMatchObject({ email: null, status: "ACTIVE" });
+    expect(repo.create.mock.calls[0]?.[0]).toMatchObject({ email: null, civilId: null, status: "ACTIVE" });
   });
 
   it("hands the repository only the known fields, even if the input carries more", async () => {
@@ -513,7 +533,7 @@ describe("create", () => {
     await service.create(actor, input, ctx);
 
     expect(repo.create).toHaveBeenCalledWith(
-      { name: "N", phone: "0100 123 4567", email: null, status: "ACTIVE" },
+      { name: "N", phone: "0100 123 4567", email: null, civilId: null, status: "ACTIVE" },
       tx,
     );
   });
@@ -563,23 +583,40 @@ describe("update", () => {
       entity: "Contractor",
       actorId: "admin-1",
       entityId: "con-1",
-      before: { name: "Nile Builders", phone: "+20 100 123 4567", email: null, status: "ACTIVE" },
-      after: { name: "Nile Builders", phone: "0100 999 8888", email: null, status: "ACTIVE" },
+      before: {
+        name: "Nile Builders",
+        phone: "+20 100 123 4567",
+        email: null,
+        civilId: null,
+        status: "ACTIVE",
+      },
+      after: { name: "Nile Builders", phone: "0100 999 8888", email: null, civilId: null, status: "ACTIVE" },
     });
   });
 
   it("sets an email, changes the status, and audits both before and after", async () => {
-    const dto = await service.update(actor, "con-1", { email: "office@nile.test", status: "INACTIVE" }, ctx);
+    const dto = await service.update(
+      actor,
+      "con-1",
+      { email: "office@nile.test", civilId: null, status: "INACTIVE" },
+      ctx,
+    );
 
     expect(repo.update).toHaveBeenCalledWith(
       "con-1",
       1,
-      { email: "office@nile.test", status: "INACTIVE" },
+      { email: "office@nile.test", civilId: null, status: "INACTIVE" },
       tx,
     );
-    expect(dto).toMatchObject({ email: "office@nile.test", status: "INACTIVE" });
+    expect(dto).toMatchObject({ email: "office@nile.test", civilId: null, status: "INACTIVE" });
     expect(auditEntry()).toMatchObject({
-      before: { name: "Nile Builders", phone: "+20 100 123 4567", email: null, status: "ACTIVE" },
+      before: {
+        name: "Nile Builders",
+        phone: "+20 100 123 4567",
+        email: null,
+        civilId: null,
+        status: "ACTIVE",
+      },
       after: {
         name: "Nile Builders",
         phone: "+20 100 123 4567",
@@ -598,7 +635,7 @@ describe("update", () => {
     expect(dto.email).toBeNull();
     expect(auditEntry()).toMatchObject({
       before: { email: "old@nile.test", status: "ACTIVE" },
-      after: { email: null, status: "ACTIVE" },
+      after: { email: null, civilId: null, status: "ACTIVE" },
     });
   });
 
@@ -653,7 +690,13 @@ describe("remove", () => {
       entity: "Contractor",
       actorId: "admin-1",
       entityId: "con-1",
-      before: { name: "Nile Builders", phone: "+20 100 123 4567", email: null, status: "ACTIVE" },
+      before: {
+        name: "Nile Builders",
+        phone: "+20 100 123 4567",
+        email: null,
+        civilId: null,
+        status: "ACTIVE",
+      },
     });
     expect(auditEntry()?.after).toBeUndefined();
   });

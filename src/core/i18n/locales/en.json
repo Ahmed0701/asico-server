@@ -628,5 +628,10 @@
   "entities.VillaNote": "Villa note",
   "actions.villa_note.create": "Added an important note to a villa",
   "actions.villa_note.update": "Changed an important note of a villa",
-  "actions.villa_note.delete": "Deleted an important note of a villa"
+  "actions.villa_note.delete": "Deleted an important note of a villa",
+  "actions.export.payment-application": "Downloaded a payment application form",
+  "validation.civilIdInvalid": "The Civil ID must be 12 digits",
+  "actions.export.payment-applications": "Downloaded the payment application forms of the villas",
+  "errors.tooManyApplications": "Too many villas for one download (500 at most). Narrow the search or the filters",
+  "validation.workOrderNumberInvalid": "The work order number must be digits only (up to 20)"
 }

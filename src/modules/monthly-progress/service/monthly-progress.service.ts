@@ -21,6 +21,13 @@ import { MonthlyProgressRepository, type PaymentRow } from "../repository/monthl
 import type { ManualPaymentBody, MonthlyProgressQuery } from "../validators/monthly-progress.validators.js";
 import { ProgressHistory } from "./progress-history-cache.js";
 import {
+  fillPaymentApplication,
+  fillPaymentApplicationWorkbook,
+  type PaymentApplicationData,
+} from "./payment-application.js";
+import { drawPaymentApplicationPdf } from "./payment-application-pdf.js";
+import JSZip from "jszip";
+import {
   PREVIOUS_PAYMENT_TEMPLATE,
   PREVIOUS_PAYMENT_TITLES,
   previousPaymentsImportDefinition,
@@ -172,6 +179,31 @@ function contractorDues(items: readonly MonthlyProgressItemDto[]): MonthlyContra
   });
 }
 
+export type ApplicationFormat = "xlsx" | "pdf";
+
+// A ZIP of forms is made in memory: it stops at this many villas.
+const MAX_APPLICATIONS = 500;
+
+const safeName = (text: string): string => text.replace(/[^A-Za-z0-9_-]+/g, "_");
+
+// A name a file can carry on Windows and elsewhere: Arabic and spaces kept, the characters a path forbids dropped.
+const fileSafe = (text: string): string =>
+  Array.from(text)
+    .map((char) => (char < " " || '<>:"/\\|?*'.includes(char) ? " " : char))
+    .join("")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 100) || "Payments";
+
+// The villas with no contractor share one file.
+const NO_CONTRACTOR = "No contractor";
+
+// "December 2026": the month of the payments, in the file's name.
+const MONTH_NAME = new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+
+const renderApplication = (data: PaymentApplicationData, format: ApplicationFormat): Promise<Buffer> =>
+  format === "pdf" ? drawPaymentApplicationPdf(data) : fillPaymentApplication(data);
+
 export class MonthlyProgressService {
   constructor(
     private readonly repository = new MonthlyProgressRepository(),
@@ -218,9 +250,9 @@ export class MonthlyProgressService {
     });
   }
 
-  // Every villa with its progress now, its last payment and what its contractor is owed now (the progress since that
-  // payment times the Work Order Value); searched, filtered, sorted and paged, with the totals over the filters.
-  async list(query: MonthlyProgressQuery): Promise<MonthlyProgressResult> {
+  // Every villa as the Monthly Payments list shows it, with its progress now, its last payment and what its contractor
+  // is owed now (the progress since that payment times the Work Order Value); searched, filtered and sorted, not paged.
+  private async filtered(query: MonthlyProgressQuery): Promise<MonthlyProgressItemDto[]> {
     const [villas, current, payments, updates] = await Promise.all([
       this.repository.villas(),
       this.history.current(),
@@ -268,6 +300,12 @@ export class MonthlyProgressService {
         : DEFAULT_SORT;
     all.sort((a, b) => compare(a, b, sort));
 
+    return all;
+  }
+
+  // The Monthly Payments page: the list paged, with the totals over the filters.
+  async list(query: MonthlyProgressQuery): Promise<MonthlyProgressResult> {
+    const all = await this.filtered(query);
     const { page, limit, skip, take } = toPagination(query);
     const owed = all.filter((item) => item.unpaidProgress > 0);
     return {
@@ -361,6 +399,157 @@ export class MonthlyProgressService {
       contentType: CONTENT_TYPES.xlsx,
       write: (out) => this.writeXlsx(document, out),
     };
+  }
+
+  // One payment on the company's Payment Application form, as Excel or PDF: the villa, its contractor (with its Civil
+  // ID) and area, the Work Order Value and the progress the payment was paid up to, and what the payments before it
+  // paid. Audited before the file is made.
+  async paymentApplication(
+    id: string,
+    format: ApplicationFormat,
+    actor: Actor,
+    ctx: RequestContext,
+  ): Promise<PreparedExport> {
+    const payment = await this.repository.findPayment(id);
+    if (!payment) throw paymentNotFound(ctx);
+    const [facts, payments, civilId] = await Promise.all([
+      this.repository.applicationFacts([payment.villaId]),
+      this.repository.paymentsOfVilla(payment.villaId),
+      payment.contractor ? this.repository.contractorCivilId(payment.contractor.id) : Promise.resolve(null),
+    ]);
+    const villa = facts.get(payment.villaId);
+    if (!villa) throw paymentNotFound(ctx);
+    // The payments come the latest first: the ones after this one in the list were made before it.
+    const index = payments.findIndex((row) => row.id === id);
+    const earlier = index < 0 ? [] : payments.slice(index + 1);
+    const data: PaymentApplicationData = {
+      orderNumber: earlier.length + 1,
+      date: payment.paidAt,
+      villaNumber: villa.villaNumber,
+      plot: villa.plot,
+      areaName: villa.areaName,
+      workOrderNumber: villa.workOrderNumber,
+      contractorName: payment.contractor?.name ?? villa.contractor?.name ?? null,
+      civilId: payment.contractor ? civilId : (villa.contractor?.civilId ?? null),
+      workOrderMinor: Number(payment.workOrderMinor),
+      ratio: payment.ratioTenths / 10,
+      variationOrdersMinor: villa.variationOrdersMinor,
+      previousPaidMinor: earlier.reduce((sum, row) => sum + Number(row.amountMinor), 0),
+      note: payment.note,
+    };
+    await this.auditApplication(actor, ctx, "export.payment-application", payment.villaId, {
+      format,
+      villaNumber: villa.villaNumber,
+      paymentId: id,
+      orderNumber: data.orderNumber,
+      toRatio: data.ratio,
+    });
+    const bytes = await renderApplication(data, format);
+    return {
+      filename: `elecico-payment-application-${safeName(villa.villaNumber)}-${data.orderNumber}.${format}`,
+      contentType: CONTENT_TYPES[format],
+      write: async (out) => {
+        out.end(bytes);
+        return { rows: 1 };
+      },
+    };
+  }
+
+  // The Monthly Payments list (its search and filters) as one Payment Application form per villa, for what each
+  // contractor is owed now: paid up to the villa's progress now, less everything paid before. Excel or PDF files, in
+  // one ZIP. A villa without a Work Order Value has no amount, so it has no form.
+  async paymentApplications(
+    query: MonthlyProgressQuery,
+    format: ApplicationFormat,
+    actor: Actor,
+    ctx: RequestContext,
+  ): Promise<PreparedExport> {
+    const items = (await this.filtered(query)).filter((item) => item.workOrderMinor !== null);
+    if (items.length > MAX_APPLICATIONS) {
+      throw new AppError(422, t(ctx.locale, "errors.tooManyApplications"), "TOO_MANY_APPLICATIONS");
+    }
+    const facts = await this.repository.applicationFacts(items.map((item) => item.villa.id));
+    const date = this.now();
+    await this.auditApplication(actor, ctx, "export.payment-applications", null, {
+      format,
+      villaCount: items.length,
+      filters: {
+        search: query.search ?? null,
+        owed: query.owed ?? null,
+        contractorId: query.contractorId ?? null,
+      },
+    });
+    // One file per contractor, named after it and the month: its villas one tab (or one PDF page) each, in the list's order.
+    const groups = new Map<string, { contractor: string; forms: PaymentApplicationData[] }>();
+    for (const item of items) {
+      const villa = facts.get(item.villa.id);
+      if (!villa) continue;
+      const data: PaymentApplicationData = {
+        orderNumber: villa.paymentCount + 1,
+        date,
+        villaNumber: villa.villaNumber,
+        plot: villa.plot,
+        areaName: villa.areaName,
+        workOrderNumber: villa.workOrderNumber,
+        contractorName: villa.contractor?.name ?? null,
+        civilId: villa.contractor?.civilId ?? null,
+        workOrderMinor: item.workOrderMinor ?? 0,
+        ratio: item.currentProgress,
+        variationOrdersMinor: villa.variationOrdersMinor,
+        previousPaidMinor: villa.paidMinor,
+        note: null,
+      };
+      const key = villa.contractor?.id ?? "";
+      const group = groups.get(key) ?? { contractor: villa.contractor?.name ?? NO_CONTRACTOR, forms: [] };
+      group.forms.push(data);
+      groups.set(key, group);
+    }
+    const month = MONTH_NAME.format(date);
+    const zip = new JSZip();
+    const usedNames = new Set<string>();
+    for (const { contractor, forms } of groups.values()) {
+      let name = `${fileSafe(contractor)} - ${month}`;
+      for (let n = 2; usedNames.has(name.toLowerCase()); n += 1)
+        name = `${fileSafe(contractor)} (${n}) - ${month}`;
+      usedNames.add(name.toLowerCase());
+      const bytes =
+        format === "pdf"
+          ? await drawPaymentApplicationPdf(forms)
+          : await fillPaymentApplicationWorkbook(
+              forms.map((form) => ({ title: form.villaNumber, data: form })),
+            );
+      zip.file(`${name}.${format}`, bytes);
+    }
+    const bytes = await zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
+    return {
+      filename: `elecico-payment-applications-${formatDate(date)}.zip`,
+      contentType: "application/zip",
+      write: async (out) => {
+        out.end(bytes);
+        return { rows: items.length };
+      },
+    };
+  }
+
+  private auditApplication(
+    actor: Actor,
+    ctx: RequestContext,
+    action: "export.payment-application" | "export.payment-applications",
+    villaId: string | null,
+    after: Record<string, unknown>,
+  ): Promise<unknown> {
+    return this.repository.transaction((tx) =>
+      audit.record(
+        tx,
+        withMeta(ctx, {
+          actorId: actor.id,
+          action,
+          entity: "Villa",
+          ...(villaId !== null && { entityId: villaId }),
+          after,
+        }),
+      ),
+    );
   }
 
   // Pays the villa's contractor what it is owed now: the progress since the last payment times the Work Order Value.

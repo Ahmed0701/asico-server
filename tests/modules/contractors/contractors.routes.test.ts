@@ -176,7 +176,18 @@ describe("GET /contractors", () => {
     expect(res.body.meta).toEqual({ page: 1, limit: 20, total: 5, totalPages: 1 });
     expect(res.body.data.map((item: { villaCount: number }) => item.villaCount)).toEqual([0, 2, 0, 1, 0]);
     expect(Object.keys(res.body.data[0]).sort()).toEqual(
-      ["createdAt", "email", "id", "name", "phone", "villaCount", "status", "updatedAt", "version"].sort(),
+      [
+        "civilId",
+        "createdAt",
+        "email",
+        "id",
+        "name",
+        "phone",
+        "villaCount",
+        "status",
+        "updatedAt",
+        "version",
+      ].sort(),
     );
   });
 

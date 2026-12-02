@@ -45,10 +45,11 @@ const notFound = (ctx: RequestContext): AppError =>
 const hasVillas = (ctx: RequestContext): AppError =>
   fail(ctx, 409, "errors.contractorHasVillas", "CONTRACTOR_HAS_VILLAS");
 
-const snapshot = (row: Pick<ContractorRow, "name" | "phone" | "email" | "status">) => ({
+const snapshot = (row: Pick<ContractorRow, "name" | "phone" | "email" | "civilId" | "status">) => ({
   name: row.name,
   phone: row.phone,
   email: row.email,
+  civilId: row.civilId,
   status: row.status,
 });
 
@@ -128,6 +129,7 @@ export class ContractorsService {
           name: input.name,
           phone: input.phone,
           email: input.email ?? null,
+          civilId: input.civilId ?? null,
           status: input.status ?? "ACTIVE",
         },
         tx,
@@ -165,6 +167,7 @@ export class ContractorsService {
             ...(input.name !== undefined && { name: input.name }),
             ...(input.phone !== undefined && { phone: input.phone }),
             ...(input.email !== undefined && { email: input.email }),
+            ...(input.civilId !== undefined && { civilId: input.civilId }),
             ...(input.status !== undefined && { status: input.status }),
           },
           tx,

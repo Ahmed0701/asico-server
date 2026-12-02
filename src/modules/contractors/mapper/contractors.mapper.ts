@@ -20,6 +20,7 @@ export function toContractorDto(row: ContractorRow): ContractorDto {
     name: row.name,
     phone: row.phone,
     email: row.email,
+    civilId: row.civilId,
     status: row.status,
     villaCount: row._count.villas,
     version: row.version,

@@ -79,6 +79,7 @@ export function toVillaFinanceDto(row: VillaMoneyRow): VillaFinanceDto {
     variationOrdersMinor,
     totalBudgetMinor,
     ...values,
+    workOrderNumber: row.workOrderNumber,
     salaryShareBp,
     overheadSalariesMinor,
     totalCostsMinor,
@@ -95,6 +96,7 @@ const snapshotOf = (row: VillaMoneyRow) => ({
   budgetMinor: num(row.budgetMinor),
   currency: row.currency,
   workOrderMinor: num(row.finance?.workOrderMinor),
+  workOrderNumber: row.workOrderNumber,
   salaryShareBp: row.finance?.salaryShareBp ?? null,
   materialsMinor: num(row.finance?.materialsMinor),
   pettyCashMinor: num(row.finance?.pettyCashMinor),
@@ -189,6 +191,9 @@ export class VillaFinanceService {
             input.budgetMinor === null ? null : BigInt(input.budgetMinor),
             tx,
           );
+        }
+        if (input.workOrderNumber !== undefined) {
+          await this.repository.saveWorkOrderNumber(villaId, input.workOrderNumber, tx);
         }
         const data: FinanceFields = {};
         for (const key of AMOUNTS) {

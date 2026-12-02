@@ -1,6 +1,13 @@
 import { z } from "zod";
 import { paginationQuerySchema } from "../../../shared/query/pagination.js";
-import { contactEmail, hasAnyField, name, partyStatus, phone } from "../../../shared/validation/fields.js";
+import {
+  civilId,
+  contactEmail,
+  hasAnyField,
+  name,
+  partyStatus,
+  phone,
+} from "../../../shared/validation/fields.js";
 import { CONTRACTOR_SORT_FIELDS, SUMMARY_SORT_FIELDS } from "../dto/contractors.dto.js";
 
 // "name", "name:asc" or "name:desc", for the whitelisted fields only. Anything else is a 400, not ignored.
@@ -26,6 +33,7 @@ export const createContractorSchema = z.strictObject({
   name,
   phone,
   email: contactEmail.optional(),
+  civilId: civilId.optional(),
   status: partyStatus.optional(),
 });
 
@@ -34,6 +42,7 @@ export const updateContractorSchema = z
     name: name.optional(),
     phone: phone.optional(),
     email: contactEmail.optional(),
+    civilId: civilId.optional(),
     status: partyStatus.optional(),
   })
   .refine(hasAnyField, { error: "validation.atLeastOneField" });

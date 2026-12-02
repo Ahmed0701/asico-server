@@ -246,6 +246,8 @@ model Contractor {
   name             String
   phone            String
   email            String?
+  // The contractor's Kuwaiti Civil ID (12 digits), for the Payment Application form; null until entered.
+  civilId          String?
   status           PartyStatus         @default(ACTIVE)
   villas           Villa[]
   workItems        WorkItem[]
@@ -659,6 +661,8 @@ model Villa {
   // The day MEW connected the villa's electricity (a calendar day, DATE), set on the MEW inspection passed page; null
   // until then.
   electricityConnectionDate DateTime?                  @db.Date
+  // The villa's work order (or contract) number, digits only, for the Payment Application form; null until entered.
+  workOrderNumber           String?
   version                   Int                        @default(1)
   createdAt                 DateTime                   @default(now())
   updatedAt                 DateTime                   @updatedAt

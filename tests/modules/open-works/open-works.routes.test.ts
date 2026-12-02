@@ -280,8 +280,7 @@ describe("POST /open-works", () => {
     expect(res.status).toBe(409);
     expect(res.body).toMatchObject({
       code: "OPEN_WORK_PHASE_TAKEN",
-      message:
-        "هذه الفيلا لديها بالفعل عمل مفتوح لمرحلة الكهرباء هذه. عدّل ذلك العمل بدلًا من إضافة عمل آخر",
+      message: "هذه الفيلا لديها بالفعل عمل مفتوح لمرحلة الكهرباء هذه. عدّل ذلك العمل بدلًا من إضافة عمل آخر",
     });
     expect(res.body.details[0].path).toBe("elecPhaseId");
     expect(workItemTables.items).toHaveLength(1);

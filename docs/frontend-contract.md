@@ -666,6 +666,7 @@ The firms that build villas. A villa has at most one contractor, and the records
 | `name`       | `string`           |                                                                                               |
 | `phone`      | `string`           | As typed: 5 to 20 characters, digits, spaces and dashes, an optional leading `+`.             |
 | `email`      | `string \| null`   | null when there is none.                                                                      |
+| `civilId`    | `string \| null`   | The Kuwaiti Civil ID, 12 digits; null until entered.                                          |
 | `status`     | `PartyStatusValue` | `ACTIVE` or `INACTIVE`. An inactive record stays, but cannot be given to a villa or a record. |
 | `villaCount` | `number`           | How many villas use it, counted when read.                                                    |
 | `version`    | `number`           | Counts the changes, from 1. Send it back as `If-Match` to refuse an overwrite.                |
@@ -743,21 +744,23 @@ Every number counts the rows that **name the contractor** (a daily report, a sma
 
 <!-- body: createContractorSchema -->
 
-| Field    | Required | Type                                                                             | Notes |
-| -------- | -------- | -------------------------------------------------------------------------------- | ----- |
-| `name`   | Yes      | text, 1 to 100 characters                                                        |       |
-| `phone`  | Yes      | text, 5 to 20 characters: digits, spaces, dashes, a leading `+`                  |       |
-| `email`  | No       | email, lower-cased (a party's is optional: `null` or empty for none; not unique) |       |
-| `status` | No       | `ACTIVE` or `INACTIVE`                                                           |       |
+| Field     | Required | Type                                                                             | Notes |
+| --------- | -------- | -------------------------------------------------------------------------------- | ----- |
+| `name`    | Yes      | text, 1 to 100 characters                                                        |       |
+| `phone`   | Yes      | text, 5 to 20 characters: digits, spaces, dashes, a leading `+`                  |       |
+| `email`   | No       | email, lower-cased (a party's is optional: `null` or empty for none; not unique) |       |
+| `civilId` | No       | text, exactly 12 digits (the Kuwaiti Civil ID); `null` or empty clears it        |       |
+| `status`  | No       | `ACTIVE` or `INACTIVE`                                                           |       |
 
 <!-- body: updateContractorSchema -->
 
-| Field    | Required | Type                                                                             | Notes |
-| -------- | -------- | -------------------------------------------------------------------------------- | ----- |
-| `name`   | No       | text, 1 to 100 characters                                                        |       |
-| `phone`  | No       | text, 5 to 20 characters: digits, spaces, dashes, a leading `+`                  |       |
-| `email`  | No       | email, lower-cased (a party's is optional: `null` or empty for none; not unique) |       |
-| `status` | No       | `ACTIVE` or `INACTIVE`                                                           |       |
+| Field     | Required | Type                                                                             | Notes |
+| --------- | -------- | -------------------------------------------------------------------------------- | ----- |
+| `name`    | No       | text, 1 to 100 characters                                                        |       |
+| `phone`   | No       | text, 5 to 20 characters: digits, spaces, dashes, a leading `+`                  |       |
+| `email`   | No       | email, lower-cased (a party's is optional: `null` or empty for none; not unique) |       |
+| `civilId` | No       | text, exactly 12 digits (the Kuwaiti Civil ID); `null` or empty clears it        |       |
+| `status`  | No       | `ACTIVE` or `INACTIVE`                                                           |       |
 
 <!-- modules: contractors -->
 
@@ -781,6 +784,7 @@ The centre of the system: everything else (open works, reports, labour, progress
 | `id`                        | `string`                 | uuid                                                                                                                                                                                                                                |
 | `villaNumber`               | `string`                 |                                                                                                                                                                                                                                     |
 | `ownerName`                 | `string \| null`         |                                                                                                                                                                                                                                     |
+| `workOrderNumber`           | `string \| null`         | The work order (or contract) number, digits only; null until entered.                                                                                                                                                               |
 | `villaType`                 | `VillaTypeValue \| null` | How the villa is built: `ACICO_SYSTEM` or `CONVENTIONAL`. null when it has not been set.                                                                                                                                            |
 | `area`                      | `string`                 | The area's name, with its id beside it.                                                                                                                                                                                             |
 | `areaId`                    | `string`                 | The area's id.                                                                                                                                                                                                                      |
@@ -813,6 +817,7 @@ The centre of the system: everything else (open works, reports, labour, progress
 | `id`                        | `string`                              | uuid                                                                                                                                                                                                                                |
 | `villaNumber`               | `string`                              |                                                                                                                                                                                                                                     |
 | `ownerName`                 | `string \| null`                      |                                                                                                                                                                                                                                     |
+| `workOrderNumber`           | `string \| null`                      | The work order (or contract) number, digits only; null until entered.                                                                                                                                                               |
 | `villaType`                 | `VillaTypeValue \| null`              | `ACICO_SYSTEM` or `CONVENTIONAL`, or null.                                                                                                                                                                                          |
 | `area`                      | `string`                              | The area's name, with its id beside it.                                                                                                                                                                                             |
 | `areaId`                    | `string`                              |                                                                                                                                                                                                                                     |
@@ -873,6 +878,7 @@ A villa as the list shows it (the `data` of one item):
   "id": "3b0f6c1e-8a46-4f0e-9a37-0c7c2f6d51aa",
   "villaNumber": "V-014",
   "ownerName": "Karim Fawzy",
+  "workOrderNumber": "10786",
   "villaType": "ACICO_SYSTEM",
   "area": "New Cairo",
   "areaId": "9d1a52f0-2b7e-4d6a-8c1f-5b3e7a90c412",
@@ -1145,7 +1151,7 @@ A villa's MEW inspection report, uploaded from the MEW Inspection list: one PDF 
 
 ### Villa budget
 
-`GET /villas/:villaId/finance` and `PUT /villas/:villaId/finance` answer `{ data: VillaFinanceDto }` with the row's version in `ETag`. The PUT takes any of `budgetMinor` (the villa's own budget, saved in KWD; it moves the villa's version on), `workOrderMinor`, `materialsMinor`, `pettyCashMinor` (KWD fils, 0 or more), `salaryShareBp` (the villa's share of the Department Overhead monthly salaries in hundredths of a percent, 0 to 10000; all villas together at most 10000, or `SALARY_SHARE_OVER_LIMIT`); null clears one; at least one. The salaries are not typed: `salariesMinor` is worked out from the share. Before the first save the version is 0 and the PUT is sent without If-Match; two first saves at once answer the second `VERSION_CONFLICT`.
+`GET /villas/:villaId/finance` and `PUT /villas/:villaId/finance` answer `{ data: VillaFinanceDto }` with the row's version in `ETag`. The PUT takes any of `budgetMinor` (the villa's own budget, saved in KWD; it moves the villa's version on), `workOrderMinor`, `materialsMinor`, `pettyCashMinor` (KWD fils, 0 or more), `workOrderNumber` (the villa's work order or contract number, digits only, 1 to 20 of them, for the Payment Application form; it is kept on the villa and moves the villa's version on, like the budget), `salaryShareBp` (the villa's share of the Department Overhead monthly salaries in hundredths of a percent, 0 to 10000; all villas together at most 10000, or `SALARY_SHARE_OVER_LIMIT`); null clears one; at least one. The salaries are not typed: `salariesMinor` is worked out from the share. Before the first save the version is 0 and the PUT is sent without If-Match; two first saves at once answer the second `VERSION_CONFLICT`.
 
 #### `VillaFinanceDto`
 
@@ -1157,6 +1163,7 @@ A villa's MEW inspection report, uploaded from the MEW Inspection list: one PDF 
 | `variationOrdersMinor`  | `number`               | Every variation order of the villa added up (pending and paid), KWD fils; 0 when none.                                 |
 | `totalBudgetMinor`      | `number \| null`       | Budget plus variation orders; null when there is neither, or the budget is not in KWD.                                 |
 | `workOrderMinor`        | `number \| null`       | Work order value, KWD fils; null when not entered.                                                                     |
+| `workOrderNumber`       | `string \| null`       | The villa's work order (or contract) number, digits only; null when not entered.                                       |
 | `salaryShareBp`         | `number \| null`       | The villa's share of the Department Overhead monthly salaries, hundredths of a percent (2500 = 25%); null without one. |
 | `overheadSalariesMinor` | `number`               | The Department Overhead monthly salaries added up (every employee).                                                    |
 | `salariesMinor`         | `number \| null`       | Salaries, KWD fils: the share of the overhead salaries, rounded to the fils; null without a share.                     |
@@ -1184,6 +1191,7 @@ The fields of `VillaFinanceDto`, and the villa.
 | `variationOrdersMinor`  | `number`                        | Its variation orders added up.                                                                                         |
 | `totalBudgetMinor`      | `number \| null`                | Budget plus variation orders.                                                                                          |
 | `workOrderMinor`        | `number \| null`                | Work order value.                                                                                                      |
+| `workOrderNumber`       | `string \| null`                | The villa's work order (or contract) number, digits only; null when not entered.                                       |
 | `salaryShareBp`         | `number \| null`                | The villa's share of the Department Overhead monthly salaries, hundredths of a percent (2500 = 25%); null without one. |
 | `overheadSalariesMinor` | `number`                        | The Department Overhead monthly salaries added up (every employee).                                                    |
 | `salariesMinor`         | `number \| null`                | Salaries (the share of the overhead salaries).                                                                         |
@@ -1439,7 +1447,7 @@ The Monthly Payments page. `GET /monthly-progress` answers `{ data: MonthlyProgr
 
 <!-- modules: monthly-progress -->
 
-**Errors:** `CONTRACTOR_NOT_FOUND`, `NO_FILE_PROVIDED`, `NOTHING_TO_PAY`, `PAID_DATE_IN_FUTURE`, `PAID_RATIO_OUT_OF_ORDER`, `PROGRESS_PAYMENT_NOT_FOUND`, `PROGRESS_PAYMENT_NOT_LATEST`, `VILLA_NOT_FOUND`, `WORK_ORDER_MISSING`
+**Errors:** `CONTRACTOR_NOT_FOUND`, `NO_FILE_PROVIDED`, `NOTHING_TO_PAY`, `PAID_DATE_IN_FUTURE`, `PAID_RATIO_OUT_OF_ORDER`, `PROGRESS_PAYMENT_NOT_FOUND`, `PROGRESS_PAYMENT_NOT_LATEST`, `TOO_MANY_APPLICATIONS`, `VILLA_NOT_FOUND`, `WORK_ORDER_MISSING`
 
 ## Records of a villa
 

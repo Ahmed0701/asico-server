@@ -10,6 +10,8 @@ import { validate } from "../../../core/middleware/validate.js";
 import { PERMISSIONS } from "../../../shared/constants/permissions.js";
 import { MonthlyProgressController } from "../controller/monthly-progress.controller.js";
 import {
+  applicationQuerySchema,
+  applicationsQuerySchema,
   manualPaymentSchema,
   monthlyProgressQuerySchema,
   paymentParams,
@@ -31,6 +33,18 @@ monthlyProgressRouter.get(
   denyEngineerScope,
   validate(monthlyProgressQuerySchema, "query"),
   controller.list,
+);
+
+// The Monthly Payments list (its search and filters) as one Payment Application form per villa, for what is owed now:
+// Excel or PDF files in one ZIP (payments:read, with the export rate limit).
+monthlyProgressRouter.get(
+  "/monthly-progress/applications",
+  auth,
+  requirePermission(PERMISSIONS.PAYMENTS_READ),
+  denyEngineerScope,
+  exportRateLimiter,
+  validate(applicationsQuerySchema, "query"),
+  controller.paymentApplications,
 );
 
 // A villa's payment history, the latest first, and what is owed now (payments:read).
@@ -95,6 +109,17 @@ monthlyProgressRouter.post(
   validate(villaPaymentParams, "params"),
   validate(manualPaymentSchema, "body"),
   controller.addManual,
+);
+// One payment on the company's Payment Application form, as an Excel file (payments:read, with the export rate limit).
+monthlyProgressRouter.get(
+  "/progress-payments/:id/application",
+  auth,
+  requirePermission(PERMISSIONS.PAYMENTS_READ),
+  denyEngineerScope,
+  exportRateLimiter,
+  validate(paymentParams, "params"),
+  validate(applicationQuerySchema, "query"),
+  controller.paymentApplication,
 );
 monthlyProgressRouter.delete(
   "/progress-payments/:id",

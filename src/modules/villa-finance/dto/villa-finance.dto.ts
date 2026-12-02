@@ -12,6 +12,8 @@ export type VillaFinanceDto = {
   // The budget plus the variation orders; null when there is neither, or the budget is not in KWD.
   totalBudgetMinor: number | null;
   workOrderMinor: number | null;
+  // The villa's work order (or contract) number, digits only; null when not entered.
+  workOrderNumber: string | null;
   // The villa's share of the Department Overhead monthly salaries, in hundredths of a percent (2500 = 25%); null: none.
   salaryShareBp: number | null;
   // The Department Overhead monthly salaries added up (every employee): what the share is a part of.

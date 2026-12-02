@@ -21,6 +21,7 @@ const villaSelect = {
   plot: true,
   budgetMinor: true,
   currency: true,
+  workOrderNumber: true,
   area: { select: { name: true } },
   finance: { select: financeSelect },
 } as const;
@@ -127,6 +128,11 @@ export class VillaFinanceRepository {
       where: { id: villaId },
       data: { budgetMinor, currency: budgetMinor === null ? null : "KWD", version: { increment: 1 } },
     });
+  }
+
+  // The villa's work order number lives on the villa, like its budget: changing it moves the villa's version on.
+  async saveWorkOrderNumber(villaId: string, workOrderNumber: string | null, db: Db): Promise<void> {
+    await db.villa.update({ where: { id: villaId }, data: { workOrderNumber, version: { increment: 1 } } });
   }
 
   // Makes the row (version 1) or changes it (the next version); the caller holds the locks and checked the version.

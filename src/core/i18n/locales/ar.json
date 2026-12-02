@@ -628,5 +628,10 @@
   "entities.VillaNote": "ملاحظة فيلا",
   "actions.villa_note.create": "إضافة ملاحظة مهمة لفيلا",
   "actions.villa_note.update": "تعديل ملاحظة مهمة لفيلا",
-  "actions.villa_note.delete": "حذف ملاحظة مهمة من فيلا"
+  "actions.villa_note.delete": "حذف ملاحظة مهمة من فيلا",
+  "actions.export.payment-application": "تنزيل نموذج طلب دفعة",
+  "validation.civilIdInvalid": "الرقم المدني يجب أن يكون 12 رقمًا",
+  "actions.export.payment-applications": "تنزيل نماذج طلبات الدفع للفلل",
+  "errors.tooManyApplications": "عدد الفلل كبير على تنزيل واحد (500 كحد أقصى). ضيّق البحث أو التصفية",
+  "validation.workOrderNumberInvalid": "رقم أمر العمل يجب أن يكون أرقامًا فقط (حتى 20 رقمًا)"
 }

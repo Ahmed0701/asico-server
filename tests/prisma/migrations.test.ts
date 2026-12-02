@@ -115,6 +115,8 @@ describe("migration order", () => {
       "store_prices",
       "store_suppliers",
       "villa_notes",
+      "contractor_civil_id",
+      "villa_work_order_number",
     ]);
   });
 

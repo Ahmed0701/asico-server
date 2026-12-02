@@ -179,6 +179,7 @@ function snapshotOfListRow(row: VillaListRow): VillaSnapshot {
   return toSnapshot({
     villaNumber: row.villaNumber,
     ownerName: row.ownerName,
+    workOrderNumber: row.workOrderNumber,
     villaType: row.villaType,
     areaId: row.areaId,
     block: row.block,

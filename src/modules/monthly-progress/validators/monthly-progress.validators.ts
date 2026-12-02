@@ -47,5 +47,17 @@ export const manualPaymentSchema = z.strictObject({
 export const villaPaymentParams = z.strictObject({ villaId: uuid });
 export const paymentParams = z.strictObject({ id: uuid });
 
+// The file a Payment Application form comes as: Excel (the default) or PDF.
+const applicationFormat = z.enum(["xlsx", "pdf"], { error: "validation.formatInvalid" });
+
+export const applicationQuerySchema = z.strictObject({ format: applicationFormat.default("xlsx") });
+
+// The Monthly Payments list's search and filters (no paging: every villa it finds), and the file format.
+export const applicationsQuerySchema = monthlyProgressQuerySchema
+  .omit({ page: true, limit: true })
+  .extend({ format: applicationFormat.default("xlsx") });
+
+export type ApplicationQuery = z.output<typeof applicationQuerySchema>;
+export type ApplicationsQuery = z.output<typeof applicationsQuerySchema>;
 export type ManualPaymentBody = z.output<typeof manualPaymentSchema>;
 export type MonthlyProgressQuery = z.output<typeof monthlyProgressQuerySchema>;

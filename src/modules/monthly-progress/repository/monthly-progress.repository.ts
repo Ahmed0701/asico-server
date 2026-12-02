@@ -47,6 +47,17 @@ const paymentSelect = {
 
 export type PaymentRow = Prisma.ProgressPaymentGetPayload<{ select: typeof paymentSelect }>;
 
+export type ApplicationFacts = {
+  villaNumber: string;
+  plot: string;
+  areaName: string;
+  workOrderNumber: string | null;
+  contractor: { id: string; name: string; civilId: string | null } | null;
+  variationOrdersMinor: number;
+  paidMinor: number;
+  paymentCount: number;
+};
+
 export type NewPayment = {
   villaId: string;
   contractorId: string | null;
@@ -147,6 +158,61 @@ export class MonthlyProgressRepository {
   // Every payment of a villa, the latest first.
   paymentsOfVilla(villaId: string, db: Db = prisma): Promise<PaymentRow[]> {
     return db.progressPayment.findMany({ where: { villaId }, select: paymentSelect, orderBy: LATEST });
+  }
+
+  // What the Payment Application form shows of each villa: its number, area and contractor (with its Civil ID), the
+  // total of its variation orders, and what its payments paid and how many there are.
+  async applicationFacts(
+    villaIds: readonly string[],
+    db: Db = prisma,
+  ): Promise<Map<string, ApplicationFacts>> {
+    const ids = [...villaIds];
+    const [villas, orders, paid] = await Promise.all([
+      db.villa.findMany({
+        where: { id: { in: ids } },
+        select: {
+          id: true,
+          villaNumber: true,
+          plot: true,
+          area: { select: { name: true } },
+          contractor: { select: { id: true, name: true, civilId: true } },
+          workOrderNumber: true,
+        },
+      }),
+      db.variationOrder.groupBy({
+        by: ["villaId"],
+        where: { villaId: { in: ids } },
+        _sum: { amountMinor: true },
+      }),
+      db.progressPayment.groupBy({
+        by: ["villaId"],
+        where: { villaId: { in: ids } },
+        _sum: { amountMinor: true },
+        _count: { _all: true },
+      }),
+    ]);
+    const orderSums = new Map(orders.map((row) => [row.villaId, Number(row._sum.amountMinor ?? 0n)]));
+    const paidSums = new Map(paid.map((row) => [row.villaId, row]));
+    return new Map(
+      villas.map((villa) => [
+        villa.id,
+        {
+          villaNumber: villa.villaNumber,
+          plot: villa.plot,
+          areaName: villa.area.name,
+          workOrderNumber: villa.workOrderNumber,
+          contractor: villa.contractor,
+          variationOrdersMinor: orderSums.get(villa.id) ?? 0,
+          paidMinor: Number(paidSums.get(villa.id)?._sum.amountMinor ?? 0n),
+          paymentCount: paidSums.get(villa.id)?._count._all ?? 0,
+        },
+      ]),
+    );
+  }
+
+  // A contractor's Civil ID; null: none entered, or no such contractor.
+  async contractorCivilId(id: string, db: Db = prisma): Promise<string | null> {
+    return (await db.contractor.findUnique({ where: { id }, select: { civilId: true } }))?.civilId ?? null;
   }
 
   // The villa's number and Work Order Value; null: no such villa.

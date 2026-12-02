@@ -1,5 +1,6 @@
 import { PassThrough } from "node:stream";
 import ExcelJS from "exceljs";
+import JSZip from "jszip";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { openScratch, type ScratchDatabase } from "./scratch.js";
 import { scratchHolder } from "./scratch-prisma.js";
@@ -393,5 +394,65 @@ describe.skipIf(!RUN)("monthly payments on a real database (scratch schema)", ()
         `INSERT INTO "ProgressPayment" ("id","villaId","ratioTenths","amountMinor","workOrderMinor") VALUES ('x','v10',1001,0,0)`,
       ),
     ).rejects.toThrow();
+  });
+
+  // The bytes a prepared download writes.
+  const bytesOf = async (file: { write: (out: PassThrough) => Promise<unknown> }): Promise<Buffer> => {
+    const out = new PassThrough();
+    const chunks: Buffer[] = [];
+    out.on("data", (chunk: Buffer) => chunks.push(chunk));
+    await file.write(out);
+    return Buffer.concat(chunks);
+  };
+
+  it("fills the Payment Application form: one payment, and every listed villa for what is owed now, in Excel or PDF", async () => {
+    await q(`UPDATE "Contractor" SET "civilId" = '285010112345' WHERE "id" = 'c1'`);
+    await q(`UPDATE "Villa" SET "workOrderNumber" = '10786' WHERE "id" = 'v2'`);
+    const history = await service.villaHistory("v2", ctx);
+    const paid = history.summary.totalPaidMinor;
+
+    // One payment: the latest of V-2, as a PDF.
+    const latest = history.items[0]!;
+    const one = await service.paymentApplication(latest.id, "pdf", admin, ctx);
+    expect(one.contentType).toBe("application/pdf");
+    expect(one.filename).toBe(`elecico-payment-application-V-2-${history.items.length}.pdf`);
+    expect((await bytesOf(one)).subarray(0, 4).toString()).toBe("%PDF");
+
+    // Every villa the list finds (here: V-2), for what is owed now, as Excel in a ZIP.
+    const all = await service.paymentApplications(
+      { search: "V-2", page: 1, limit: 1 } as never,
+      "xlsx",
+      admin,
+      ctx,
+    );
+    expect(all.contentType).toBe("application/zip");
+    const zip = await JSZip.loadAsync(await bytesOf(all));
+    // One file per contractor, named after it and the month; its villas one tab each.
+    const names = Object.keys(zip.files);
+    expect(names).toHaveLength(1);
+    expect(names[0]).toMatch(/^Nile Builders - [A-Z][a-z]+ \d{4}\.xlsx$/);
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load((await zip.file(names[0]!)!.async("nodebuffer")) as never);
+    expect(workbook.worksheets.map((s) => s.name)).toEqual(["V-2"]);
+    const sheet = workbook.worksheets[0]!;
+    const value = (address: string) => sheet.getCell(address).value;
+    expect(value("E9")).toBe("V-2");
+    expect(value("E10")).toBe("2");
+    expect(value("E11")).toBe("Nile Builders");
+    expect(value("L9")).toBe(history.items.length + 1);
+    expect(value("L11")).toBe("285010112345");
+    expect(value("L14")).toBe("10786");
+    expect(value("C20")).toBe("Electrical Works V-2");
+    expect(value("I20")).toBe(10_000);
+    expect(value("J20")).toBe(history.summary.currentProgress / 100);
+    expect(value("L51")).toBe(paid / 1000);
+
+    const audited = await q(
+      `SELECT "action" FROM "AuditLog" WHERE "action" IN ('export.payment-application', 'export.payment-applications') ORDER BY "createdAt"`,
+    );
+    expect(audited.rows.map((row) => row.action)).toEqual([
+      "export.payment-application",
+      "export.payment-applications",
+    ]);
   });
 });

@@ -332,7 +332,10 @@ describe("access control", () => {
     const res = await download(`${path()}?format=xlsx`, employee("e@example.test"), "ar");
 
     expect(res.status).toBe(403);
-    expect(JSON.parse(res.body.toString())).toMatchObject({ code: "FORBIDDEN", message: "ليس لديك صلاحية لهذا الإجراء" });
+    expect(JSON.parse(res.body.toString())).toMatchObject({
+      code: "FORBIDDEN",
+      message: "ليس لديك صلاحية لهذا الإجراء",
+    });
   });
 
   it.each(endpoints)("%s: is not opened by any other permission", async (_name, path, needed) => {

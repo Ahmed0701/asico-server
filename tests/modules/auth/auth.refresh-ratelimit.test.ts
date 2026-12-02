@@ -52,7 +52,10 @@ describe("the refresh limiter", () => {
     const blocked = await refresh(ip).set("Accept-Language", "ar");
 
     expect(blocked.status).toBe(429);
-    expect(blocked.body).toMatchObject({ code: "TOO_MANY_REQUESTS", message: "طلبات كثيرة، حاول مرة أخرى بعد قليل" });
+    expect(blocked.body).toMatchObject({
+      code: "TOO_MANY_REQUESTS",
+      message: "طلبات كثيرة، حاول مرة أخرى بعد قليل",
+    });
   });
 
   it("counts every request, valid or not, and sets no cookie when it refuses", async () => {

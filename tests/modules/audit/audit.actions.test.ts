@@ -81,6 +81,8 @@ const ENGLISH: Record<string, string> = {
   "export.material-deliveries": "Exported material deliveries",
   "export.payments": "Exported payments",
   "export.progress-payments": "Exported a villa's payment history",
+  "export.payment-application": "Downloaded a payment application form",
+  "export.payment-applications": "Downloaded the payment application forms of the villas",
   "export.material-balance": "Exported the material balance",
   "export.small-works": "Exported daily small works",
   "export.villas": "Exported villas",
@@ -198,7 +200,7 @@ const ENGLISH: Record<string, string> = {
 describe("action labels", () => {
   it("knows exactly the actions of the list above", () => {
     expect(Object.keys(ACTION_LABEL_KEYS).sort()).toEqual(Object.keys(ENGLISH).sort());
-    expect(Object.keys(ENGLISH)).toHaveLength(174);
+    expect(Object.keys(ENGLISH)).toHaveLength(176);
   });
 
   it.each(Object.entries(ENGLISH))("%s reads %j in English", (code, english) => {

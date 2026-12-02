@@ -2,17 +2,17 @@
 
 One Ubuntu server, Docker Compose, one domain over HTTPS. Everything lives in `deploy/`:
 
-| File                             | What it is                                                                                     |
-| -------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `deploy/docker-compose.prod.yml` | `db` (PostgreSQL 17, no published port), `app` (this API, port 8080 inside), `caddy` (80, 443) |
-| `deploy/Caddyfile`               | HTTPS, the static frontend with SPA fallback, `/api/*` to `app:8080`, security headers         |
-| `deploy/.env.production.example` | Every setting, with a comment each. Copy to `deploy/.env.production` (git-ignored)             |
-| `deploy/scripts/first-run.sh`    | Migrations, permissions and the first admin, then a health check                               |
-| `deploy/scripts/backup.sh`       | Database dump and documents archive; 14 daily, 8 weekly, `latest-*` links                      |
-| `deploy/scripts/restore.sh`      | Restore into the live database, or into a new one for a test restore                           |
-| `deploy/scripts/restore-check.sh` | The monthly test restore, unattended: latest dump into a throwaway database, checked, dropped |
-| `deploy/scripts/update.sh`       | Backup, build, migrate, restart, wait for health. Never runs git                               |
-| `Dockerfile`                     | The API image: Node 22 slim, non-root, production dependencies, Prisma CLI and migrations      |
+| File                              | What it is                                                                                     |
+| --------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `deploy/docker-compose.prod.yml`  | `db` (PostgreSQL 17, no published port), `app` (this API, port 8080 inside), `caddy` (80, 443) |
+| `deploy/Caddyfile`                | HTTPS, the static frontend with SPA fallback, `/api/*` to `app:8080`, security headers         |
+| `deploy/.env.production.example`  | Every setting, with a comment each. Copy to `deploy/.env.production` (git-ignored)             |
+| `deploy/scripts/first-run.sh`     | Migrations, permissions and the first admin, then a health check                               |
+| `deploy/scripts/backup.sh`        | Database dump and documents archive; 14 daily, 8 weekly, `latest-*` links                      |
+| `deploy/scripts/restore.sh`       | Restore into the live database, or into a new one for a test restore                           |
+| `deploy/scripts/restore-check.sh` | The monthly test restore, unattended: latest dump into a throwaway database, checked, dropped  |
+| `deploy/scripts/update.sh`        | Backup, build, migrate, restart, wait for health. Never runs git                               |
+| `Dockerfile`                      | The API image: Node 22 slim, non-root, production dependencies, Prisma CLI and migrations      |
 
 Paths below assume the repositories in `/opt/asico` (`asico-server`, `asico-management`), the built frontend in
 `/opt/asico/frontend-dist` and backups in `/opt/asico/backups`. All commands run as the `deploy` user.

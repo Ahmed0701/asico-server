@@ -211,7 +211,10 @@ describe("GET /users", () => {
 
     const bad = await list("?role=BOSS", undefined, "ar");
     expect(bad.status).toBe(400);
-    expect(bad.body.details[0]).toEqual({ path: "role", message: "يجب أن يكون الدور «مدير النظام» أو «مهندس»" });
+    expect(bad.body.details[0]).toEqual({
+      path: "role",
+      message: "يجب أن يكون الدور «مدير النظام» أو «مهندس»",
+    });
   });
 
   it("filters by isActive", async () => {

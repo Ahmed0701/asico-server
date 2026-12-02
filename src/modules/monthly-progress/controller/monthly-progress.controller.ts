@@ -6,7 +6,23 @@ import type { ImportQuery } from "../../../shared/import/index.js";
 import { CONTENT_TYPES } from "../../../shared/export/types.js";
 import { actorOf, contextOf } from "../../../core/middleware/requestContext.js";
 import { MonthlyProgressService } from "../service/monthly-progress.service.js";
-import type { ManualPaymentBody, MonthlyProgressQuery } from "../validators/monthly-progress.validators.js";
+import type {
+  ApplicationQuery,
+  ApplicationsQuery,
+  ManualPaymentBody,
+  MonthlyProgressQuery,
+} from "../validators/monthly-progress.validators.js";
+import type { PreparedExport } from "../service/monthly-progress.service.js";
+
+// A file made in full before the answer starts, so a failure is an ordinary error answer.
+async function send(res: Response, file: PreparedExport): Promise<void> {
+  res.status(200);
+  res.setHeader("Content-Type", file.contentType);
+  res.setHeader("Content-Disposition", `attachment; filename="${file.filename}"`);
+  res.setHeader("Content-Language", "en");
+  res.setHeader("Cache-Control", "private, no-store");
+  await file.write(res);
+}
 
 export class MonthlyProgressController {
   constructor(private readonly service = new MonthlyProgressService()) {}
@@ -42,6 +58,25 @@ export class MonthlyProgressController {
       );
       res.destroy();
     }
+  };
+
+  // One payment on the company's Payment Application form, as an Excel file (English, like an export).
+  paymentApplication = async (req: Request, res: Response): Promise<void> => {
+    const { id } = req.validated.params as { id: string };
+    const { format } = req.validated.query as ApplicationQuery;
+    await send(res, await this.service.paymentApplication(id, format, actorOf(req), contextOf(req)));
+  };
+
+  // The Monthly Payments list as one Payment Application form per villa (what is owed now), in one ZIP.
+  paymentApplications = async (req: Request, res: Response): Promise<void> => {
+    const { format, ...query } = req.validated.query as ApplicationsQuery;
+    const file = await this.service.paymentApplications(
+      { ...query, page: 1, limit: 1 } as MonthlyProgressQuery,
+      format,
+      actorOf(req),
+      contextOf(req),
+    );
+    await send(res, file);
   };
 
   // The template is English, whatever the request asked for, like an export.

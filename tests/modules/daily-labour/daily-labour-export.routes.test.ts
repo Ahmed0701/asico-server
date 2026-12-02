@@ -159,7 +159,10 @@ describe("GET /daily-labour/export: access", () => {
     const res = await download("/daily-labour/export?format=xlsx", employee("e@example.test"), "ar");
 
     expect(res.status).toBe(403);
-    expect(JSON.parse(res.body.toString())).toMatchObject({ code: "FORBIDDEN", message: "ليس لديك صلاحية لهذا الإجراء" });
+    expect(JSON.parse(res.body.toString())).toMatchObject({
+      code: "FORBIDDEN",
+      message: "ليس لديك صلاحية لهذا الإجراء",
+    });
   });
 
   it("is opened by daily-labour:export alone: read and import do not open it, and it does not open the list", async () => {

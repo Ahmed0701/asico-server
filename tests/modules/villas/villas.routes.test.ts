@@ -277,6 +277,7 @@ describe("GET /villas", () => {
         "electricityConnectionDate",
         "mewInspectionPassed",
         "ownerName",
+        "workOrderNumber",
         "plot",
         "progress",
         "startDate",

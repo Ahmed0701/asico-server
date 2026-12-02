@@ -29,6 +29,7 @@ const scalars = {
   id: true,
   villaNumber: true,
   ownerName: true,
+  workOrderNumber: true,
   villaType: true,
   areaId: true,
   area: { select: { name: true } },
@@ -72,6 +73,7 @@ const detailSelect = {
 const snapshotSelect = {
   villaNumber: true,
   ownerName: true,
+  workOrderNumber: true,
   villaType: true,
   areaId: true,
   block: true,

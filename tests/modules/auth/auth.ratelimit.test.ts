@@ -40,7 +40,10 @@ describe("auth rate limits", () => {
     const blocked = await request(app).post(path).set("Accept-Language", "ar").send({});
 
     expect(blocked.status).toBe(429);
-    expect(blocked.body).toMatchObject({ code: "TOO_MANY_REQUESTS", message: "طلبات كثيرة، حاول مرة أخرى بعد قليل" });
+    expect(blocked.body).toMatchObject({
+      code: "TOO_MANY_REQUESTS",
+      message: "طلبات كثيرة، حاول مرة أخرى بعد قليل",
+    });
     expect(blocked.headers["ratelimit"] ?? blocked.headers["ratelimit-policy"]).toBeDefined();
   });
 
