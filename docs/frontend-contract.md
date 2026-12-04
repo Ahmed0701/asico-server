@@ -1756,7 +1756,7 @@ The company store: wires, boxes and other materials, with the stock of each. The
 - An item whose stock has moved cannot be deleted; deactivate it (`active: false`). An inactive item cannot be moved and is left out of the options.
 - `low` is true for an active item with a minimum whose stock is at or below it. `GET /store/items` answers `{ data: StoreItemDto[], meta, summary: StoreSummaryDto }`; `summary` counts over every active item, whatever the filters. The sidebar count of low items is `GET /store/items?low=true&limit=1` and its `meta.total`.
 - The default sort of the items is `name`; the movements come newest first.
-- **Two stores, Mutlaa and Khitan** (`GET /store/warehouses` answers `{ data: StoreWarehouseDto[] }`). The items are one list; each item has its own stock in each store (`stocks`). Every movement is in a store (`warehouseId`) and its `balanceAfter` is that store's stock. A `TRANSFER` takes stock out of `warehouseId` into `toWarehouseId` in one step: it is two movements, one in each store, each naming the other store in `transfer`; taking either back takes both back. An item's minimum applies in each store: it is low in a store where its stock is at or below it (a store with none of it counts). The list's `warehouseId` picks the store `quantity`, `low`, the sort by quantity, `low=true` and the summary are about; without it they are about all the stores together (low in any store, out of stock in all).
+- **One store, Mutlaa** (Khitan was merged into it: its stock and movements are Mutlaa's). The server still keeps stores as a list (`GET /store/warehouses` answers `{ data: StoreWarehouseDto[] }`). The items are one list; each item has its own stock in each store (`stocks`). Every movement is in a store (`warehouseId`) and its `balanceAfter` is that store's stock. A `TRANSFER` takes stock out of `warehouseId` into `toWarehouseId` in one step: it is two movements, one in each store, each naming the other store in `transfer`; taking either back takes both back. An item's minimum applies in each store: it is low in a store where its stock is at or below it (a store with none of it counts). The list's `warehouseId` picks the store `quantity`, `low`, the sort by quantity, `low=true` and the summary are about; without it they are about all the stores together (low in any store, out of stock in all).
 - `POST /store/import?warehouseId=` (`store:import`, Idempotency-Key required, `dryRun=true` only checks) loads items and stock from a spreadsheet into one store: a row names an item; one not in the list is added (it needs its category, and the factory of a wire); the `Quantity` is received into the store. The same file is loaded once per store. See [imports-exports.md](imports-exports.md) for the report.
 - A wire comes from one of the wire factories (`factoryId`); a box and anything else have none. The wire factories KWT Wires and Gulf Wires are there from the start; box factories are added with `POST /store/factories`. The factory is checked when an item is added and when its category or factory changes, so an item added before factories existed is edited without one. Changing an item to `BOX` or `OTHER` drops its factory. A factory that items come from is not deleted (`STORE_FACTORY_IN_USE`).
 
@@ -1819,10 +1819,10 @@ The items reference list, so adding an item picks it from the list (its name, ca
 
 #### `StoreWarehouseDto`
 
-| Field  | Type     | Notes                 |
-| ------ | -------- | --------------------- |
-| `id`   | `string` | uuid                  |
-| `name` | `string` | `Mutlaa` or `Khitan`. |
+| Field  | Type     | Notes     |
+| ------ | -------- | --------- |
+| `id`   | `string` | uuid      |
+| `name` | `string` | `Mutlaa`. |
 
 #### `StoreStockDto`
 

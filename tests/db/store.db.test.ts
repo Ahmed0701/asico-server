@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import ExcelJS from "exceljs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
@@ -107,14 +108,73 @@ describe.skipIf(!RUN)("the store on a real database (real HTTP, scratch schema)"
     server = http.createServer(createApp()).listen(0);
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     factories.WIRE = (await one(`SELECT "id" FROM "StoreFactory" WHERE "name" = 'KWT Wires'`)).id;
+    // The migrations leave one store, Mutlaa. These tests add a second one themselves, so moving stock between stores
+    // stays covered.
+    storesFromMigrations = (
+      await q(`SELECT "name" FROM "StoreWarehouse" ORDER BY "sortOrder", "name"`)
+    ).rows.map((row) => row.name);
     stores.M = (await one(`SELECT "id" FROM "StoreWarehouse" WHERE "name" = 'Mutlaa'`)).id;
-    stores.K = (await one(`SELECT "id" FROM "StoreWarehouse" WHERE "name" = 'Khitan'`)).id;
+    stores.K = (
+      await one(
+        `INSERT INTO "StoreWarehouse" ("id","name","sortOrder","updatedAt") VALUES (gen_random_uuid()::text,'Khitan',2,now()) RETURNING "id"`,
+      )
+    ).id;
     factories.BOX = (
       await one(
         `INSERT INTO "StoreFactory" ("id","name","category","updatedAt") VALUES (gen_random_uuid()::text,'Box Co','BOX',now()) RETURNING "id"`,
       )
     ).id;
   }, 180_000);
+
+  let storesFromMigrations: string[] = [];
+
+  it("has one store after the migrations, Mutlaa", () => {
+    expect(storesFromMigrations).toEqual(["Mutlaa"]);
+  });
+
+  it("moves a Khitan store's stock and movements into Mutlaa, then deletes it (the single store migration)", async () => {
+    const item = await newItem({ openingQuantity: 3 });
+    try {
+      // The test's own second store stands aside, so the migration finds the one made here.
+      await q(`UPDATE "StoreWarehouse" SET "name" = 'Second' WHERE "id" = $1`, [stores.K]);
+      const old = (
+        await one(
+          `INSERT INTO "StoreWarehouse" ("id","name","sortOrder","updatedAt") VALUES ('old-khitan','Khitan',9,now()) RETURNING "id"`,
+        )
+      ).id;
+      await q(
+        `INSERT INTO "StoreStock" ("itemId","warehouseId","quantity","updatedAt") VALUES ($1,$2,4,now())`,
+        [item.id, old],
+      );
+      await q(
+        `INSERT INTO "StoreMovement" ("id","itemId","warehouseId","kind","change","balanceAfter","movedOn","createdAt")
+         VALUES (gen_random_uuid()::text,$1,$2,'RECEIVE',4,4,CURRENT_DATE,now())`,
+        [item.id, old],
+      );
+      const sql = readFileSync(
+        new URL("../../prisma/migrations/20270119090000_single_store/migration.sql", import.meta.url),
+        "utf8",
+      );
+      await q(sql);
+
+      expect(await stockOf(item.id, "M")).toBe(7);
+      expect((await q(`SELECT 1 FROM "StoreWarehouse" WHERE "id" = 'old-khitan'`)).rowCount).toBe(0);
+      expect((await q(`SELECT 1 FROM "StoreMovement" WHERE "warehouseId" = 'old-khitan'`)).rowCount).toBe(0);
+      expect(
+        (
+          await q(`SELECT 1 FROM "StoreMovement" WHERE "itemId" = $1 AND "warehouseId" = $2`, [
+            item.id,
+            stores.M,
+          ])
+        ).rowCount,
+      ).toBe(2);
+    } finally {
+      await q(`DELETE FROM "StoreMovement" WHERE "warehouseId" = 'old-khitan'`);
+      await q(`DELETE FROM "StoreStock" WHERE "warehouseId" = 'old-khitan'`);
+      await q(`DELETE FROM "StoreWarehouse" WHERE "id" = 'old-khitan'`);
+      await q(`UPDATE "StoreWarehouse" SET "name" = 'Khitan' WHERE "id" = $1`, [stores.K]);
+    }
+  });
 
   afterAll(async () => {
     await new Promise<void>((done) => server?.close(() => done()));
