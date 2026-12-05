@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { FACTORY_TYPES } from "../../../shared/constants/enums.js";
+import { FACTORY_TYPES, FINISHING_FITTINGS } from "../../../shared/constants/enums.js";
 import { paginationQuerySchema } from "../../../shared/query/pagination.js";
 import { hasAnyField } from "../../../shared/validation/fields.js";
 
@@ -25,6 +25,11 @@ export const putVillaVendorsSchema = z
   .strictObject({
     switchgearFactoryId: uuid.nullable().optional(),
     cableFactoryId: uuid.nullable().optional(),
+    // Who supplies the finishing fittings; null takes the choice off.
+    finishingFittings: z
+      .enum(FINISHING_FITTINGS, { error: "validation.finishingFittingsInvalid" })
+      .nullable()
+      .optional(),
   })
   .refine(hasAnyField, { error: "validation.atLeastOneField" });
 

@@ -45,6 +45,12 @@ enum FactoryType {
   CABLE
 }
 
+// Who supplies a villa's finishing fittings (the Vendors page).
+enum FinishingFittings {
+  BY_OWNER
+  BY_COMPANY
+}
+
 // What a store item is, to group and filter the stock.
 enum StoreCategory {
   WIRE
@@ -123,6 +129,7 @@ model User {
   uploadedDocuments   VillaDocument[]         @relation("DocumentUploader")
   uploadedVillaImages VillaImage[]            @relation("VillaImageUploader")
   villaNotes          VillaNote[]             @relation("VillaNoteCreator")
+  todos               Todo[]                  @relation("TodoCreator")
   uploadedMewReports  MewInspectionReport[]   @relation("MewReportUploader")
   progressPayments    ProgressPayment[]       @relation("ProgressPaymentPayer")
   electricalEngineer  ElectricalEngineer?     @relation("ElectricalEngineerUser")
@@ -418,6 +425,27 @@ model VillaNote {
   @@index([createdById])
 }
 
+// A to-do of the team (the To-dos page): open until someone checks it as done, then on the Done To-dos page. It may be
+// about a villa (it goes with the villa, CASCADE) or about none. createdById is NULL when that user is gone (SET NULL).
+model Todo {
+  id          String    @id @default(uuid())
+  text        String
+  villaId     String?
+  dueDate     DateTime? @db.Date
+  priority    Priority  @default(MEDIUM)
+  doneAt      DateTime?
+  createdById String?
+  version     Int       @default(1)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  villa       Villa?    @relation(fields: [villaId], references: [id], onDelete: Cascade)
+  createdBy   User?     @relation("TodoCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([villaId])
+  @@index([doneAt, dueDate])
+  @@index([createdById])
+}
+
 // A foreman's mission at a villa (the Foreman Missions page). The villa number, location and owner name come from the villa.
 // Open until someone checks it as done; while open, the hourly job reminds the admins and the users who may read foreman
 // missions once a day (FOREMAN_MISSION_REMINDER).
@@ -691,6 +719,8 @@ model Villa {
   switchgearFactory         Factory?                   @relation("VillaSwitchgearFactory", fields: [switchgearFactoryId], references: [id], onDelete: Restrict)
   cableFactoryId            String?
   cableFactory              Factory?                   @relation("VillaCableFactory", fields: [cableFactoryId], references: [id], onDelete: Restrict)
+  // Who supplies the finishing fittings: the owner or the company; null while not chosen.
+  finishingFittings         FinishingFittings?
   materialRequirements      VillaMaterialRequirement[]
   materialOrders            VillaMaterialOrder[]
   mewInspectionReport       MewInspectionReport?
@@ -701,6 +731,7 @@ model Villa {
   dailyLabours              DailyLabour[]
   storeMovements            StoreMovement[]
   notes                     VillaNote[]
+  todos                     Todo[]
 
   @@unique([areaId, block, plot])
   @@index([areaId])

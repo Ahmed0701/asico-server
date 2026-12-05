@@ -174,6 +174,7 @@
   "validation.sortMonthlyProgressInvalid": "Invalid sort. Use villaNumber, current, unpaid or due, optionally with :asc or :desc",
   "validation.factoryNameLength": "The factory name must be between 1 and 120 characters",
   "validation.factoryTypeInvalid": "The type must be SWITCHGEAR or CABLE",
+  "validation.finishingFittingsInvalid": "Finishing fittings must be By Owner or By Company.",
   "validation.materialOrderStatusInvalid": "The status must be DELIVERED, PARTIAL, NOT_DELIVERED or NOT_REQUIRED",
   "validation.sortMaterialOrdersInvalid": "Sort by villaNumber or dueDate, with :asc or :desc",
   "validation.sortVillaVendorsInvalid": "Invalid sort. Use villaNumber, optionally with :asc or :desc",
@@ -633,5 +634,14 @@
   "validation.civilIdInvalid": "The Civil ID must be 12 digits",
   "actions.export.payment-applications": "Downloaded the payment application forms of the villas",
   "errors.tooManyApplications": "Too many villas for one download (500 at most). Narrow the search or the filters",
-  "validation.workOrderNumberInvalid": "The work order number must be digits only (up to 20)"
+  "validation.workOrderNumberInvalid": "The work order number must be digits only (up to 20)",
+  "errors.todoNotFound": "To-do not found",
+  "validation.todoTextLength": "The to-do must be 1 to 4000 characters",
+  "validation.sortTodosInvalid": "Invalid sort. Use createdAt, dueDate, priority, title or doneAt, optionally with :asc or :desc",
+  "entities.Todo": "To-do",
+  "actions.todo.create": "Added a to-do",
+  "actions.todo.update": "Changed a to-do",
+  "actions.todo.delete": "Deleted a to-do",
+  "actions.todo.done": "Checked a to-do as done",
+  "actions.todo.done_undo": "Took back a to-do's done"
 }

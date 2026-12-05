@@ -46,6 +46,7 @@ export function toVillaVendorsDto(row: VendorVillaRow): VillaVendorsDto {
     },
     switchgear: row.switchgearFactory,
     cable: row.cableFactory,
+    finishingFittings: row.finishingFittings,
     version: row.version,
     // Only listed villas are turned into this.
     listedAt: row.vendorsListedAt?.toISOString() ?? null,
@@ -57,6 +58,7 @@ const snapshotOf = (row: VendorVillaRow) => ({
   villaNumber: row.villaNumber,
   switchgearFactory: row.switchgearFactory?.name ?? null,
   cableFactory: row.cableFactory?.name ?? null,
+  finishingFittings: row.finishingFittings,
 });
 
 export class MaterialVendorsService {
@@ -116,6 +118,7 @@ export class MaterialVendorsService {
         const data: VendorFields = {
           ...(input.switchgearFactoryId !== undefined && { switchgearFactoryId: input.switchgearFactoryId }),
           ...(input.cableFactoryId !== undefined && { cableFactoryId: input.cableFactoryId }),
+          ...(input.finishingFittings !== undefined && { finishingFittings: input.finishingFittings }),
         };
         const after = await this.repository.assign(villaId, version, data, tx);
         if (!after)
@@ -178,7 +181,7 @@ export class MaterialVendorsService {
     return toVillaVendorsDto(row);
   }
 
-  // Takes a villa off the Vendors list, and its assigned factories with it. `expectedVersion` is the villa's If-Match.
+  // Takes a villa off the Vendors list, and its assigned factories and finishing fittings with it. `expectedVersion` is the villa's If-Match.
   async remove(actor: Actor, villaId: string, ctx: RequestContext, expectedVersion?: number): Promise<void> {
     await this.repository.transaction(async (tx) => {
       const version = await this.repository.lockVilla(villaId, tx);
@@ -190,7 +193,7 @@ export class MaterialVendorsService {
       const after = await this.repository.assign(
         villaId,
         version,
-        { vendorsListedAt: null, switchgearFactoryId: null, cableFactoryId: null },
+        { vendorsListedAt: null, switchgearFactoryId: null, cableFactoryId: null, finishingFittings: null },
         tx,
       );
       if (!after) throw versionConflict(ctx.locale, version);

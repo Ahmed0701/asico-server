@@ -122,6 +122,7 @@ describe("GET /permissions", () => {
       "site-reports",
       "small-works",
       "store",
+      "todos",
       "users",
       "villa-documents",
       "villas",

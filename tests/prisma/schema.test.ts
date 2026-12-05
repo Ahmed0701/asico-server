@@ -10,7 +10,7 @@ const schema = readFileSync(new URL("../../prisma/schema.prisma", import.meta.ur
 );
 
 describe("generated Prisma client", () => {
-  it("exposes exactly the 53 approved models", () => {
+  it("exposes exactly the 54 approved models", () => {
     expect(Object.values(Prisma.ModelName).sort()).toEqual(
       [
         "Area",
@@ -57,6 +57,7 @@ describe("generated Prisma client", () => {
         "VillaDocument",
         "VillaImage",
         "VillaNote",
+        "Todo",
         "VillaMaterialOrder",
         "VillaMaterialRequirement",
         "VillaPhaseProgress",

@@ -118,6 +118,8 @@ describe("migration order", () => {
       "contractor_civil_id",
       "villa_work_order_number",
       "single_store",
+      "todos",
+      "villa_finishing_fittings",
     ]);
   });
 

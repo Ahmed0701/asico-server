@@ -1,4 +1,4 @@
-import type { FactoryTypeValue } from "../../../shared/constants/enums.js";
+import type { FactoryTypeValue, FinishingFittingsValue } from "../../../shared/constants/enums.js";
 import type { PageMeta } from "../../../shared/query/pagination.js";
 
 export type AssignedFactoryDto = { id: string; name: string };
@@ -9,6 +9,8 @@ export type VillaVendorsDto = {
   villa: { id: string; villaNumber: string; location: string };
   switchgear: AssignedFactoryDto | null;
   cable: AssignedFactoryDto | null;
+  // Who supplies the finishing fittings; null while not chosen.
+  finishingFittings: FinishingFittingsValue | null;
   version: number;
   // When the villa was added to the Vendors list; null while it is not on it.
   listedAt: string | null;

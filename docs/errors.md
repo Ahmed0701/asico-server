@@ -165,6 +165,7 @@ See [write-safety.md](write-safety.md).
 | `DELIVERY_NOTE_NOT_FOUND`             | 404    | Opening or removing the delivery note of a delivery that has none.                                                                                  |
 | `MAINTENANCE_NOT_FOUND`               | 404    | No such maintenance villa.                                                                                                                          |
 | `TOO_MANY_APPLICATIONS`               | 422    | More than 500 villas for one ZIP of Payment Application forms.                                                                                      |
+| `TODO_NOT_FOUND`                      | 404    | No such to-do.                                                                                                                                      |
 | `VILLA_NOTE_NOT_FOUND`                | 404    | No such important note of a villa.                                                                                                                  |
 | `OWNER_NOTE_NOT_FOUND`                | 404    | No such owner note.                                                                                                                                 |
 | `STORE_ITEM_NOT_FOUND`                | 404    | No such store item.                                                                                                                                 |

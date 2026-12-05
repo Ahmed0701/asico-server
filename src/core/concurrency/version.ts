@@ -10,6 +10,7 @@ import { t } from "../i18n/index.js";
 
 export const VERSIONED_TABLES = [
   "User",
+  "Todo",
   "Villa",
   "Contractor",
   "CivilEngineer",

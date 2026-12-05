@@ -62,7 +62,7 @@ describe("toPermissionGroups", () => {
     ]);
   });
 
-  it("groups all 101 real codes into the 23 resources", () => {
+  it("groups all 105 real codes into the 24 resources", () => {
     const groups = toPermissionGroups(PERMISSION_CODES);
 
     expect(groups.map((group) => group.resource)).toEqual([
@@ -86,11 +86,12 @@ describe("toPermissionGroups", () => {
       "site-reports",
       "small-works",
       "store",
+      "todos",
       "users",
       "villa-documents",
       "villas",
     ]);
-    expect(groups.flatMap((group) => group.permissions)).toHaveLength(101);
+    expect(groups.flatMap((group) => group.permissions)).toHaveLength(105);
   });
 });
 

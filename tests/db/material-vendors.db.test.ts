@@ -86,23 +86,28 @@ describe.skipIf(!RUN)("villa vendors on a real database (scratch schema)", () =>
     const before = await service.list(query());
     expect(before.items.map((item) => item.villa.villaNumber)).toEqual(["V-2", "V-3", "V-10"]);
     const v2 = before.items[0]!;
-    expect(v2).toMatchObject({ switchgear: null, cable: null });
+    expect(v2).toMatchObject({ switchgear: null, cable: null, finishingFittings: null });
 
     const saved = await service.assign(
       admin,
       V2,
-      { switchgearFactoryId: GULF, cableFactoryId: KC },
+      { switchgearFactoryId: GULF, cableFactoryId: KC, finishingFittings: "BY_OWNER" },
       ctx,
       v2.version,
     );
     expect(saved).toMatchObject({
       switchgear: { id: GULF, name: "Gulf Switchgear" },
       cable: { id: KC, name: "Kuwait Cables" },
+      finishingFittings: "BY_OWNER",
       version: v2.version + 1,
     });
     // Only what is sent changes; a stale version is refused.
     const changed = await service.assign(admin, V2, { switchgearFactoryId: ALFANAR }, ctx, saved.version);
-    expect(changed).toMatchObject({ switchgear: { name: "Alfanar" }, cable: { name: "Kuwait Cables" } });
+    expect(changed).toMatchObject({
+      switchgear: { name: "Alfanar" },
+      cable: { name: "Kuwait Cables" },
+      finishingFittings: "BY_OWNER",
+    });
     await expect(
       service.assign(admin, V2, { cableFactoryId: null }, ctx, saved.version),
     ).rejects.toMatchObject({
@@ -117,6 +122,7 @@ describe.skipIf(!RUN)("villa vendors on a real database (scratch schema)", () =>
       villaNumber: "V-2",
       switchgearFactory: "Gulf Switchgear",
       cableFactory: "Kuwait Cables",
+      finishingFittings: "BY_OWNER",
     });
   });
 
@@ -169,7 +175,7 @@ describe.skipIf(!RUN)("villa vendors on a real database (scratch schema)", () =>
   });
 
   it("takes a villa off the list with its factories, offers it again, and audits it", async () => {
-    await service.assign(admin, V2, { switchgearFactoryId: GULF }, ctx);
+    await service.assign(admin, V2, { switchgearFactoryId: GULF, finishingFittings: "BY_COMPANY" }, ctx);
     const row = (await service.list(query())).items.find((item) => item.villa.id === V2)!;
     await expect(service.remove(admin, V2, ctx, row.version - 1)).rejects.toMatchObject({
       code: "VERSION_CONFLICT",
@@ -181,8 +187,15 @@ describe.skipIf(!RUN)("villa vendors on a real database (scratch schema)", () =>
       "V-10",
     ]);
     expect((await service.available()).map((v) => v.villaNumber)).toEqual(["V-2"]);
-    const villa = await q(`SELECT "switchgearFactoryId","cableFactoryId" FROM "Villa" WHERE "id" = $1`, [V2]);
-    expect(villa.rows[0]).toEqual({ switchgearFactoryId: null, cableFactoryId: null });
+    const villa = await q(
+      `SELECT "switchgearFactoryId","cableFactoryId","finishingFittings" FROM "Villa" WHERE "id" = $1`,
+      [V2],
+    );
+    expect(villa.rows[0]).toEqual({
+      switchgearFactoryId: null,
+      cableFactoryId: null,
+      finishingFittings: null,
+    });
     await expect(service.remove(admin, V2, ctx)).rejects.toMatchObject({ code: "VILLA_NOT_IN_VENDORS" });
     const audit = await q(
       `SELECT "action" FROM "AuditLog" WHERE "action" LIKE 'villa.vendors_%' ORDER BY "createdAt"`,

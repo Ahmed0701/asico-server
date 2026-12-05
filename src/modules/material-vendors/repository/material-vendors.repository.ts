@@ -1,7 +1,7 @@
 import { lockVersion } from "../../../core/concurrency/version.js";
 import { prisma } from "../../../core/database/prisma.js";
 import type { Prisma } from "../../../generated/prisma/client.js";
-import type { FactoryTypeValue } from "../../../shared/constants/enums.js";
+import type { FactoryTypeValue, FinishingFittingsValue } from "../../../shared/constants/enums.js";
 
 export type Db = Prisma.TransactionClient;
 
@@ -15,6 +15,7 @@ const select = {
   area: { select: { name: true } },
   switchgearFactory: { select: { id: true, name: true } },
   cableFactory: { select: { id: true, name: true } },
+  finishingFittings: true,
 } satisfies Prisma.VillaSelect;
 
 export type VendorVillaRow = Prisma.VillaGetPayload<{ select: typeof select }>;
@@ -22,6 +23,7 @@ export type VendorVillaRow = Prisma.VillaGetPayload<{ select: typeof select }>;
 export type VendorFields = {
   switchgearFactoryId?: string | null;
   cableFactoryId?: string | null;
+  finishingFittings?: FinishingFittingsValue | null;
   vendorsListedAt?: Date | null;
 };
 

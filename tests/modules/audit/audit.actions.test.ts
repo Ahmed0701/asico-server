@@ -139,6 +139,11 @@ const ENGLISH: Record<string, string> = {
   "villa_note.create": "Added an important note to a villa",
   "villa_note.update": "Changed an important note of a villa",
   "villa_note.delete": "Deleted an important note of a villa",
+  "todo.create": "Added a to-do",
+  "todo.update": "Changed a to-do",
+  "todo.delete": "Deleted a to-do",
+  "todo.done": "Checked a to-do as done",
+  "todo.done_undo": "Took back a to-do's done",
   "foreman_mission.create": "Added a foreman mission",
   "foreman_mission.update": "Updated a foreman mission",
   "foreman_mission.delete": "Deleted a foreman mission",
@@ -200,7 +205,7 @@ const ENGLISH: Record<string, string> = {
 describe("action labels", () => {
   it("knows exactly the actions of the list above", () => {
     expect(Object.keys(ACTION_LABEL_KEYS).sort()).toEqual(Object.keys(ENGLISH).sort());
-    expect(Object.keys(ENGLISH)).toHaveLength(176);
+    expect(Object.keys(ENGLISH)).toHaveLength(181);
   });
 
   it.each(Object.entries(ENGLISH))("%s reads %j in English", (code, english) => {

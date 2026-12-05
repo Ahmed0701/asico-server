@@ -1106,6 +1106,50 @@ Short notes about a villa that everyone opening it should see (the Important Not
 
 **Errors:** `VILLA_NOT_FOUND`, `VILLA_NOTE_NOT_FOUND`
 
+### To-dos
+
+The team's to-dos (the To-dos and Done To-dos pages). `GET /todos` answers a page of `TodoDto` and `meta` (`search` looks in the text and the villa number; `done=false` is the open list, `done=true` the done one; `villaId`, `priority`, `overdue=true`; `sort` one of `createdAt`, `dueDate`, `priority`, `text`, `doneAt`, the soonest due first by default). `PATCH /todos/:id` also checks a to-do as done (`done: true`) and back (`done: false`). Never by a user linked to an electrical engineer.
+
+<!-- body: createTodoSchema -->
+
+| Field      | Required | Type                       | Notes                                         |
+| ---------- | -------- | -------------------------- | --------------------------------------------- |
+| `text`     | Yes      | text, 1 to 4000 characters |                                               |
+| `villaId`  | No       | uuid, or `null`            | The villa it is about; none: a general to-do. |
+| `dueDate`  | No       | `YYYY-MM-DD`, or `null`    |                                               |
+| `priority` | No       | `LOW`, `MEDIUM` or `HIGH`  | `MEDIUM` when left out.                       |
+
+<!-- body: updateTodoSchema -->
+
+| Field      | Required | Type                       | Notes                       |
+| ---------- | -------- | -------------------------- | --------------------------- |
+| `text`     | No       | text, 1 to 4000 characters |                             |
+| `villaId`  | No       | uuid, or `null`            |                             |
+| `dueDate`  | No       | `YYYY-MM-DD`, or `null`    |                             |
+| `priority` | No       | `LOW`, `MEDIUM` or `HIGH`  |                             |
+| `done`     | No       | boolean                    | Checks it as done, or back. |
+
+#### `TodoDto`
+
+| Field       | Type                                                            | Notes                                                          |
+| ----------- | --------------------------------------------------------------- | -------------------------------------------------------------- |
+| `id`        | `string`                                                        | uuid                                                           |
+| `text`      | `string`                                                        |                                                                |
+| `villa`     | `{ id: string; villaNumber: string; location: string } \| null` | null: a general to-do.                                         |
+| `dueDate`   | `string \| null`                                                | `YYYY-MM-DD`.                                                  |
+| `priority`  | `string`                                                        | `LOW`, `MEDIUM` or `HIGH`.                                     |
+| `done`      | `boolean`                                                       |                                                                |
+| `doneAt`    | `string \| null`                                                | ISO 8601 instant, UTC.                                         |
+| `overdue`   | `boolean`                                                       | Not done, and its due day is before today (in `APP_TIMEZONE`). |
+| `createdBy` | `{ id: string; name: string } \| null`                          | null when that user was deleted.                               |
+| `version`   | `number`                                                        | Send it back as `If-Match`.                                    |
+| `createdAt` | `string`                                                        | ISO 8601 instant, UTC.                                         |
+| `updatedAt` | `string`                                                        | ISO 8601 instant, UTC.                                         |
+
+<!-- modules: todos -->
+
+**Errors:** `TODO_NOT_FOUND`, `VILLA_NOT_FOUND`
+
 ### Villa site images
 
 `GET /villas/:villaId/images` answers `{ data: VillaImageDto[] }`, the newest first. `POST /villas/:villaId/images` takes photos (multipart, each named `file`, up to 20; JPEG or PNG, told by the content; up to 200 on a villa) and answers the villa's images (201). `GET /villa-images/:id/file` sends one image inline (the app fetches it with the session and shows it). `DELETE /villa-images/:id` removes one (204). They need the villa documents' permissions: `villa-documents:download`, `:upload` and `:delete`.
@@ -1292,21 +1336,22 @@ The fields of `VillaFinanceDto`, and the villa.
 
 ### Villa vendors
 
-`GET /villas/:villaId/vendors` answers `{ data: VillaVendorsDto }` for one villa, on the list or not (`listedAt` null when not), with its version in `ETag` (needs `materials:read`). The list holds only the villas added to it by hand. `GET /material-vendors/available` answers `{ data: { id, villaNumber }[] }`: the villas not on it yet, in natural order. `POST /villas/:villaId/vendors` adds one (`VILLA_ALREADY_IN_VENDORS` when it is there) and answers `{ data: VillaVendorsDto }` (201); `DELETE /villas/:villaId/vendors` takes one off, with its assigned factories (204, the villa's version as If-Match). Both need `materials:update`; assigning factories to a villa not on the list is `VILLA_NOT_IN_VENDORS`.
+`GET /villas/:villaId/vendors` answers `{ data: VillaVendorsDto }` for one villa, on the list or not (`listedAt` null when not), with its version in `ETag` (needs `materials:read`). The list holds only the villas added to it by hand. `GET /material-vendors/available` answers `{ data: { id, villaNumber }[] }`: the villas not on it yet, in natural order. `POST /villas/:villaId/vendors` adds one (`VILLA_ALREADY_IN_VENDORS` when it is there) and answers `{ data: VillaVendorsDto }` (201); `DELETE /villas/:villaId/vendors` takes one off, with its assigned factories and finishing fittings (204, the villa's version as If-Match). Both need `materials:update`; assigning factories to a villa not on the list is `VILLA_NOT_IN_VENDORS`.
 
 `GET /material-vendors` answers `{ data: VillaVendorsDto[], meta, summary: VillaVendorsSummaryDto }` (needs `materials:read`). `search` looks in the villa number, the location and the assigned factory names; `factoryId` keeps the villas that factory is assigned to; `missing` (`SWITCHGEAR` or `CABLE`) keeps the villas with no factory of that type yet; `sort` is `villaNumber` (natural order) with `:asc` (default) or `:desc`.
 
-`PUT /villas/:villaId/vendors` takes any of `switchgearFactoryId` and `cableFactoryId` (a factory of that type; null takes it off; at least one) with the villa's version as If-Match, and answers `{ data: VillaVendorsDto }` with the new version in `ETag` (the villa's version moves on). Needs `materials:update`. A factory assigned to villas is not deleted, nor moved to the other type (`FACTORY_ASSIGNED`).
+`PUT /villas/:villaId/vendors` takes any of `switchgearFactoryId` and `cableFactoryId` (a factory of that type; null takes it off) and `finishingFittings` (`BY_OWNER` or `BY_COMPANY`: who supplies the finishing fittings; null takes it off), at least one, with the villa's version as If-Match, and answers `{ data: VillaVendorsDto }` with the new version in `ETag` (the villa's version moves on). Needs `materials:update`. A factory assigned to villas is not deleted, nor moved to the other type (`FACTORY_ASSIGNED`).
 
 #### `VillaVendorsDto`
 
-| Field        | Type                            | Notes                                             |
-| ------------ | ------------------------------- | ------------------------------------------------- |
-| `villa`      | `{ id, villaNumber, location }` | The villa.                                        |
-| `switchgear` | `{ id, name } \| null`          | The assigned switchgear factory; null while none. |
-| `cable`      | `{ id, name } \| null`          | The assigned cable factory.                       |
-| `version`    | `number`                        | The villa's version, for If-Match.                |
-| `listedAt`   | `string                         | null`                                             | When the villa was added to the list, ISO 8601 instant, UTC; null when it is not on it. |
+| Field               | Type                            | Notes                                                                                   |
+| ------------------- | ------------------------------- | --------------------------------------------------------------------------------------- |
+| `villa`             | `{ id, villaNumber, location }` | The villa.                                                                              |
+| `switchgear`        | `{ id, name } \| null`          | The assigned switchgear factory; null while none.                                       |
+| `cable`             | `{ id, name } \| null`          | The assigned cable factory.                                                             |
+| `finishingFittings` | `string \| null`                | Who supplies the finishing fittings: `BY_OWNER` or `BY_COMPANY`; null while not chosen. |
+| `version`           | `number`                        | The villa's version, for If-Match.                                                      |
+| `listedAt`          | `string                         | null`                                                                                   | When the villa was added to the list, ISO 8601 instant, UTC; null when it is not on it. |
 
 #### `VillaVendorsSummaryDto`
 

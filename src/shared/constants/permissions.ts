@@ -93,6 +93,11 @@ export const PERMISSIONS = {
   OWNER_NOTES_CREATE: "owner-notes:create",
   OWNER_NOTES_UPDATE: "owner-notes:update",
   OWNER_NOTES_DELETE: "owner-notes:delete",
+  // To-dos: the list (open and done) and one to-do are :read. Checking one as done is :update.
+  TODOS_READ: "todos:read",
+  TODOS_CREATE: "todos:create",
+  TODOS_UPDATE: "todos:update",
+  TODOS_DELETE: "todos:delete",
   STORE_READ: "store:read",
   STORE_CREATE: "store:create",
   STORE_UPDATE: "store:update",

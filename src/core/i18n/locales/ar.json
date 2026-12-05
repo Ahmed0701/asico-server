@@ -174,6 +174,7 @@
   "validation.sortMonthlyProgressInvalid": "ترتيب غير صالح. استخدم villaNumber أو current أو unpaid أو due، مع :asc أو :desc اختياريًا",
   "validation.factoryNameLength": "يجب أن يكون اسم المصنع بين 1 و120 حرفًا",
   "validation.factoryTypeInvalid": "يجب أن يكون النوع «لوحات توزيع» أو «كابلات»",
+  "validation.finishingFittingsInvalid": "اختر من يوفر التشطيبات: المالك أو الشركة.",
   "validation.materialOrderStatusInvalid": "يجب أن تكون الحالة «تم التوريد بالكامل» أو «توريد جزئي» أو «لم يتم التوريد» أو «غير مطلوب»",
   "validation.sortMaterialOrdersInvalid": "رتّب حسب villaNumber أو dueDate، مع :asc أو :desc",
   "validation.sortVillaVendorsInvalid": "ترتيب غير صالح. استخدم villaNumber، مع :asc أو :desc اختياريًا",
@@ -633,5 +634,14 @@
   "validation.civilIdInvalid": "الرقم المدني يجب أن يكون 12 رقمًا",
   "actions.export.payment-applications": "تنزيل نماذج طلبات الدفع للفلل",
   "errors.tooManyApplications": "عدد الفلل كبير على تنزيل واحد (500 كحد أقصى). ضيّق البحث أو التصفية",
-  "validation.workOrderNumberInvalid": "رقم أمر العمل يجب أن يكون أرقامًا فقط (حتى 20 رقمًا)"
+  "validation.workOrderNumberInvalid": "رقم أمر العمل يجب أن يكون أرقامًا فقط (حتى 20 رقمًا)",
+  "errors.todoNotFound": "المهمة غير موجودة",
+  "validation.todoTextLength": "المهمة من 1 إلى 4000 حرف",
+  "validation.sortTodosInvalid": "ترتيب غير صالح. استخدم createdAt أو dueDate أو priority أو title أو doneAt، مع :asc أو :desc اختياريًا",
+  "entities.Todo": "مهمة",
+  "actions.todo.create": "إضافة مهمة",
+  "actions.todo.update": "تعديل مهمة",
+  "actions.todo.delete": "حذف مهمة",
+  "actions.todo.done": "تعليم مهمة كمنجزة",
+  "actions.todo.done_undo": "إلغاء إنجاز مهمة"
 }
