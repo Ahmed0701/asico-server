@@ -63,7 +63,14 @@ describe.skipIf(!RUN)("villa vendors on a real database (scratch schema)", () =>
     const empty = await service.list(query());
     expect(empty.items).toEqual([]);
     // Nothing assigned yet counts every villa of the project, the ones not on the list too.
-    expect(empty.summary).toEqual({ villaCount: 0, withSwitchgear: 0, withCable: 0, withNone: 3 });
+    expect(empty.summary).toEqual({
+      villaCount: 0,
+      withSwitchgear: 0,
+      withCable: 0,
+      fittingsByOwner: 0,
+      fittingsByCompany: 0,
+      withNone: 3,
+    });
     expect((await service.available()).map((v) => v.villaNumber)).toEqual(["V-2", "V-3", "V-10"]);
     // A villa not on the list cannot be assigned a factory.
     await expect(service.assign(admin, V3, { cableFactoryId: KC }, ctx)).rejects.toMatchObject({
@@ -141,9 +148,17 @@ describe.skipIf(!RUN)("villa vendors on a real database (scratch schema)", () =>
     ).rejects.toMatchObject({ code: "VILLA_NOT_FOUND" });
   });
 
-  it("lists with the counts, filters by factory and by a type still missing, and searches", async () => {
+  it("lists with the counts, filters by factory, by a type still missing and by finishing fittings, and searches", async () => {
+    await service.assign(admin, V10, { finishingFittings: "BY_COMPANY" }, ctx);
     const all = await service.list(query());
-    expect(all.summary).toEqual({ villaCount: 3, withSwitchgear: 1, withCable: 2, withNone: 1 });
+    expect(all.summary).toEqual({
+      villaCount: 3,
+      withSwitchgear: 1,
+      withCable: 2,
+      fittingsByOwner: 1,
+      fittingsByCompany: 1,
+      withNone: 1,
+    });
     // The filters do not change it.
     expect((await service.list(query({ search: "alfanar" }))).summary).toMatchObject({
       villaCount: 1,
@@ -155,6 +170,9 @@ describe.skipIf(!RUN)("villa vendors on a real database (scratch schema)", () =>
     expect(await names({ missing: "SWITCHGEAR" })).toEqual(["V-3", "V-10"]);
     expect(await names({ missing: "CABLE" })).toEqual(["V-3"]);
     expect(await names({ search: "alfanar" })).toEqual(["V-2"]);
+    expect(await names({ fittings: "BY_OWNER" })).toEqual(["V-2"]);
+    expect(await names({ fittings: "BY_COMPANY" })).toEqual(["V-10"]);
+    expect(await names({ fittings: "NONE" })).toEqual(["V-3"]);
     expect(await names({ sort: "villaNumber:desc" })).toEqual(["V-10", "V-3", "V-2"]);
   });
 

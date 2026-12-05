@@ -216,6 +216,7 @@ describe("GET /dashboard/summary", () => {
           paidThisMonthMinor: 0,
         },
         store: { itemCount: 0, lowCount: 0, outCount: 0 },
+        todos: { open: 0, overdue: 0, done: 0 },
         delayedSmallWorks: { overdue: 0, dueSoon: 0 },
         generatedAt: "2026-10-12T15:37:42.123Z",
       },
@@ -248,6 +249,7 @@ describe("GET /dashboard/summary", () => {
       "foremanMissions",
       "payments",
       "store",
+      "todos",
       "generatedAt",
     ]);
     for (const value of [data.villas.total, data.overdue.count, data.upcoming.count]) {
@@ -306,6 +308,7 @@ describe("GET /dashboard/summary", () => {
       foremanMissions: { open: 0, done: 0 },
       payments: { pendingCount: 0, pendingMinor: 0, overdueCount: 0, overdueMinor: 0, paidThisMonthMinor: 0 },
       store: { itemCount: 0, lowCount: 0, outCount: 0 },
+      todos: { open: 0, overdue: 0, done: 0 },
       delayedSmallWorks: { overdue: 0, dueSoon: 0 },
       generatedAt: "2026-10-12T15:37:42.123Z",
     });
@@ -360,6 +363,7 @@ describe("GET /dashboard/summary", () => {
       foremanMissions: undefined,
       payments: undefined,
       store: undefined,
+      todos: undefined,
     });
     expect(strip(a)).toEqual(strip(b));
     expect(strip(a)).toEqual(strip(c));
@@ -547,6 +551,7 @@ describe("GET /dashboard/summary: the cards a user may not see are null", () => 
     "foremanMissions",
     "payments",
     "store",
+    "todos",
   ];
 
   it("dashboard:read alone answers 200 with every key present and null, and the time", async () => {

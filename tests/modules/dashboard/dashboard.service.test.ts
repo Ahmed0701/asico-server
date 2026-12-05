@@ -92,6 +92,7 @@ describe("an empty database", () => {
       foremanMissions: { open: 0, done: 0 },
       payments: { pendingCount: 0, pendingMinor: 0, overdueCount: 0, overdueMinor: 0, paidThisMonthMinor: 0 },
       store: { itemCount: 0, lowCount: 0, outCount: 0 },
+      todos: { open: 0, overdue: 0, done: 0 },
       delayedSmallWorks: { overdue: 0, dueSoon: 0 },
       generatedAt: NOW.toISOString(),
     });
@@ -365,6 +366,7 @@ describe("one consistent summary", () => {
       "foremanMissions",
       "payments",
       "store",
+      "todos",
       "generatedAt",
     ]);
     expect(Object.keys(summary.villas)).toEqual(["total"]);
@@ -599,6 +601,7 @@ describe("what the service asks the repository", () => {
       maintenanceCounters: vi.fn().mockResolvedValue({ open: 3n, solved: 1n }),
       ownerNoteCounters: vi.fn().mockResolvedValue({ open: 2n, done: 5n }),
       storeCounters: vi.fn().mockResolvedValue({ itemCount: 4n, lowCount: 1n, outCount: 0n }),
+      todoCounters: vi.fn().mockResolvedValue({ open: 3n, overdue: 1n, done: 2n }),
       foremanMissionCounters: vi.fn().mockResolvedValue({ open: 1n, done: 4n }),
       paymentCounters: vi.fn().mockResolvedValue({
         pendingCount: 2n,
@@ -740,6 +743,7 @@ describe("what the service asks the repository", () => {
         foremanMissions: null,
         payments: null,
         store: null,
+        todos: null,
       },
       NOW,
       {
@@ -779,6 +783,7 @@ describe("what the service asks the repository", () => {
       "smallWorkUrgent",
       "snapshot",
       "storeCounters",
+      "todoCounters",
       "topContractors",
       "villaCounters",
     ]);

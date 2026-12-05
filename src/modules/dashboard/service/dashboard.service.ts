@@ -1,5 +1,6 @@
 import { envDeadlinePolicy } from "../../../core/config/deadlinePolicy.js";
 import type { RequestContext } from "../../../core/middleware/requestContext.js";
+import { currentVillaScope } from "../../../core/scope/villa-scope.js";
 import { startOfUtcDay } from "../../../shared/utils/day.js";
 import { alertWindow, zoneToday, type DeadlinePolicy } from "../../../shared/utils/deadline.js";
 import { toRecentActivityDto, toSummaryDto } from "../mapper/dashboard.mapper.js";
@@ -99,6 +100,9 @@ export class DashboardService {
         foremanMissions: may("foremanMissions") ? await this.repository.foremanMissionCounters(db) : null,
         payments: may("payments") ? await this.repository.paymentCounters(window.today, db) : null,
         store: may("store") ? await this.repository.storeCounters(db) : null,
+        // The to-dos are the whole team's: a user linked to an electrical engineer never sees them.
+        todos:
+          may("todos") && !currentVillaScope() ? await this.repository.todoCounters(window.today, db) : null,
       };
     });
     return toSummaryDto(parts, now, { window, policy: this.policy });

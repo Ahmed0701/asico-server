@@ -27,6 +27,7 @@ export type AlertRunResult = {
     foremanMissionReminders: number;
     paymentsOverdue: number;
     storeLowStock: number;
+    todosOverdue: number;
   };
   // The digest: notifications it listed, emails sent, and emails that failed (those are retried by the next run).
   digest: { notifications: number; sent: number; failed: number };
@@ -42,6 +43,7 @@ const NOTHING: AlertRunResult = {
     foremanMissionReminders: 0,
     paymentsOverdue: 0,
     storeLowStock: 0,
+    todosOverdue: 0,
   },
   digest: { notifications: 0, sent: 0, failed: 0 },
 };
@@ -121,6 +123,15 @@ export class SmallWorksAlertsService {
         lowToRemind.length > 0 ? await this.repository.recipientIds(tx, PERMISSIONS.STORE_READ) : [],
         tx,
       );
+      // The open to-dos past their due date: one reminder per to-do and day, seen by the admins and by who may read to-dos
+      // (never a user linked to an electrical engineer).
+      const todosToRemind = await this.repository.findTodosToRemind(window.today, tx);
+      const todosOverdue = await this.repository.createTodoNotifications(
+        todosToRemind,
+        window.today,
+        todosToRemind.length > 0 ? await this.repository.recipientIds(tx, PERMISSIONS.TODOS_READ, true) : [],
+        tx,
+      );
       return {
         dueSoon: made.filter((one) => one.kind === "SMALL_WORK_DUE_SOON").length,
         overdue: made.filter((one) => one.kind === "SMALL_WORK_OVERDUE").length,
@@ -129,6 +140,7 @@ export class SmallWorksAlertsService {
         foremanMissionReminders,
         paymentsOverdue,
         storeLowStock,
+        todosOverdue,
       };
     }, TRANSACTION);
     if (raised === null) {

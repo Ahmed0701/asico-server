@@ -17,6 +17,7 @@ const select = {
       foremanMission: { select: { id: true, villaId: true } },
       payment: { select: { id: true, villaId: true } },
       storeItem: { select: { id: true } },
+      todo: { select: { id: true, villaId: true } },
     },
   },
 } satisfies Prisma.NotificationRecipientSelect;
@@ -24,7 +25,7 @@ const select = {
 export type RecipientRow = Prisma.NotificationRecipientGetPayload<{ select: typeof select }>;
 
 // A notification whose subject is finished leaves the list and the unread count: a small work or an open work that is done,
-// an owner note or a foreman mission marked done, a payment paid, a store item no longer low in any store (or inactive). It is
+// an owner note, a foreman mission or a to-do marked done, a payment paid, a store item no longer low in any store (or inactive). It is
 // hidden, not deleted, so reopening the subject brings it back. `lowItemIds`: the store items low right now.
 const stillOpen = (lowItemIds: readonly string[]): Prisma.NotificationRecipientWhereInput => ({
   notification: {
@@ -35,6 +36,7 @@ const stillOpen = (lowItemIds: readonly string[]): Prisma.NotificationRecipientW
         { ownerNote: { is: { doneAt: { not: null } } } },
         { foremanMission: { is: { doneAt: { not: null } } } },
         { payment: { is: { status: "PAID" } } },
+        { todo: { is: { doneAt: { not: null } } } },
         { AND: [{ storeItemId: { not: null } }, { storeItemId: { notIn: [...lowItemIds] } }] },
       ],
     },

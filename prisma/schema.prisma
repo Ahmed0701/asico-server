@@ -440,6 +440,7 @@ model Todo {
   updatedAt   DateTime  @updatedAt
   villa       Villa?    @relation(fields: [villaId], references: [id], onDelete: Cascade)
   createdBy   User?     @relation("TodoCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  notifications Notification[]
 
   @@index([villaId])
   @@index([doneAt, dueDate])
@@ -878,6 +879,7 @@ enum NotificationKind {
   FOREMAN_MISSION_REMINDER
   PAYMENT_OVERDUE
   STORE_LOW_STOCK
+  TODO_OVERDUE
 }
 
 // One alert about one situation of a small work: the work, the kind and the endDate it was raised for. The unique key makes the
@@ -896,6 +898,8 @@ model Notification {
   paymentId        String?
   // A store item at or below its minimum in a store: one reminder a day while it stays low.
   storeItemId      String?
+  // An open to-do past its due date: one reminder a day until it is done.
+  todoId           String?
   endDate          DateTime                @db.Date
   data             Json
   emailedAt        DateTime?
@@ -906,6 +910,7 @@ model Notification {
   foremanMission   ForemanMission?         @relation(fields: [foremanMissionId], references: [id], onDelete: Cascade)
   payment          ContractorPayment?      @relation(fields: [paymentId], references: [id], onDelete: Cascade)
   storeItem        StoreItem?              @relation(fields: [storeItemId], references: [id], onDelete: Cascade)
+  todo             Todo?                   @relation(fields: [todoId], references: [id], onDelete: Cascade)
   recipients       NotificationRecipient[]
 
   @@unique([smallWorkId, kind, endDate])
@@ -914,6 +919,7 @@ model Notification {
   @@unique([foremanMissionId, kind, endDate])
   @@unique([paymentId, kind, endDate])
   @@unique([storeItemId, kind, endDate])
+  @@unique([todoId, kind, endDate])
   @@index([createdAt])
 }
 

@@ -189,6 +189,15 @@ class FakeAlertsRepository {
   paymentReminders: { paymentId: string; day: string; recipients: readonly string[] }[] = [];
   paymentRecipients: string[] = ["admin-1", "payments-reader"];
 
+  // No to-dos in this fake: nothing is ever overdue.
+  async findTodosToRemind(): Promise<never[]> {
+    return [];
+  }
+
+  async createTodoNotifications(): Promise<number> {
+    return 0;
+  }
+
   // No store items in this fake: nothing is ever low.
   async findLowStockToRemind(): Promise<never[]> {
     return [];
@@ -341,6 +350,7 @@ describe("raising notifications", () => {
         foremanMissionReminders: 0,
         paymentsOverdue: 0,
         storeLowStock: 0,
+        todosOverdue: 0,
       },
       digest: { notifications: 0, sent: 0, failed: 0 },
     });
@@ -360,6 +370,7 @@ describe("raising notifications", () => {
       foremanMissionReminders: 0,
       paymentsOverdue: 0,
       storeLowStock: 0,
+      todosOverdue: 0,
     });
     expect(repository.notifications).toMatchObject([{ kind: "SMALL_WORK_DUE_SOON", endDate: "2026-11-05" }]);
   });
@@ -378,6 +389,7 @@ describe("raising notifications", () => {
       foremanMissionReminders: 0,
       paymentsOverdue: 0,
       storeLowStock: 0,
+      todosOverdue: 0,
     });
     expect(repository.notifications).toMatchObject([{ kind: "SMALL_WORK_OVERDUE" }]);
   });
@@ -396,6 +408,7 @@ describe("raising notifications", () => {
         foremanMissionReminders: 0,
         paymentsOverdue: 0,
         storeLowStock: 0,
+        todosOverdue: 0,
       });
     }
     expect(repository.notifications).toHaveLength(1);
@@ -416,6 +429,7 @@ describe("raising notifications", () => {
       foremanMissionReminders: 0,
       paymentsOverdue: 0,
       storeLowStock: 0,
+      todosOverdue: 0,
     });
     expect(repository.notifications.map((one) => one.kind)).toEqual([
       "SMALL_WORK_DUE_SOON",
@@ -436,6 +450,7 @@ describe("raising notifications", () => {
       foremanMissionReminders: 0,
       paymentsOverdue: 0,
       storeLowStock: 0,
+      todosOverdue: 0,
     });
   });
 
@@ -453,6 +468,7 @@ describe("raising notifications", () => {
       foremanMissionReminders: 0,
       paymentsOverdue: 0,
       storeLowStock: 0,
+      todosOverdue: 0,
     });
     expect(sent).toEqual([]);
   });
@@ -473,6 +489,7 @@ describe("raising notifications", () => {
       foremanMissionReminders: 0,
       paymentsOverdue: 0,
       storeLowStock: 0,
+      todosOverdue: 0,
     });
     expect(repository.notifications.map((one) => one.endDate)).toEqual(["2026-11-05", "2026-11-06"]);
   });
@@ -489,6 +506,7 @@ describe("raising notifications", () => {
       foremanMissionReminders: 0,
       paymentsOverdue: 0,
       storeLowStock: 0,
+      todosOverdue: 0,
     });
     work.status = "PENDING";
     expect((await service().run()).raised).toEqual({
@@ -499,6 +517,7 @@ describe("raising notifications", () => {
       foremanMissionReminders: 0,
       paymentsOverdue: 0,
       storeLowStock: 0,
+      todosOverdue: 0,
     });
     work.endDate = "2026-11-04";
 
@@ -512,6 +531,7 @@ describe("raising notifications", () => {
       foremanMissionReminders: 0,
       paymentsOverdue: 0,
       storeLowStock: 0,
+      todosOverdue: 0,
     });
   });
 
@@ -599,6 +619,7 @@ describe("the lock", () => {
         foremanMissionReminders: 0,
         paymentsOverdue: 0,
         storeLowStock: 0,
+        todosOverdue: 0,
       },
       digest: { notifications: 0, sent: 0, failed: 0 },
     });
@@ -678,6 +699,7 @@ describe("the digest email", () => {
       foremanMissionReminders: 0,
       paymentsOverdue: 0,
       storeLowStock: 0,
+      todosOverdue: 0,
     });
     expect(second.digest).toEqual({ notifications: 1, sent: 1, failed: 0 });
     expect(repository.notifications[0]!.emailedAt).not.toBeNull();

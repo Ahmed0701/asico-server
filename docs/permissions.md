@@ -140,22 +140,23 @@ A code is `<resource>:<action>`. The table is the whole list: a route that is no
 
 `dashboard:read` opens the dashboard routes. `GET /dashboard/summary` is then worked out card by card: a card is computed only for a caller who holds **every** permission listed for it (an ADMIN holds them all), and is `null` in the answer otherwise, so the page can hide it. A card with nothing to count is not `null`: it holds zeros. The recent activity (`GET /dashboard/recent-activity`) lists the latest audit entries, in the same shape as an audit list item, to anyone with `dashboard:read`; the audit log itself, with its filters, detail and export, stays behind `audit:read`.
 
-| Card                | Needs                             |
-| ------------------- | --------------------------------- |
-| `villas`            | `villas:read`                     |
-| `topContractors`    | `villas:read`, `contractors:read` |
-| `openWorks`         | `open-works:read`                 |
-| `dailyReports`      | `daily-reports:read`              |
-| `smallWorks`        | `small-works:read`                |
-| `delayedSmallWorks` | `small-works:read`                |
-| `siteReports`       | `site-reports:read`               |
-| `labour`            | `daily-labour:read`               |
-| `totalLabour`       | `daily-reports:read`              |
-| `maintenance`       | `maintenance:read`                |
-| `ownerNotes`        | `owner-notes:read`                |
-| `foremanMissions`   | `foreman-missions:read`           |
-| `payments`          | `payments:read`                   |
-| `store`             | `store:read`                      |
+| Card                | Needs                                                            |
+| ------------------- | ---------------------------------------------------------------- |
+| `villas`            | `villas:read`                                                    |
+| `topContractors`    | `villas:read`, `contractors:read`                                |
+| `openWorks`         | `open-works:read`                                                |
+| `dailyReports`      | `daily-reports:read`                                             |
+| `smallWorks`        | `small-works:read`                                               |
+| `delayedSmallWorks` | `small-works:read`                                               |
+| `siteReports`       | `site-reports:read`                                              |
+| `labour`            | `daily-labour:read`                                              |
+| `totalLabour`       | `daily-reports:read`                                             |
+| `maintenance`       | `maintenance:read`                                               |
+| `ownerNotes`        | `owner-notes:read`                                               |
+| `foremanMissions`   | `foreman-missions:read`                                          |
+| `payments`          | `payments:read`                                                  |
+| `store`             | `store:read`                                                     |
+| `todos`             | `todos:read` (never for a user linked to an electrical engineer) |
 
 `GET /dashboard/charts` is worked out the same way, chart by chart:
 

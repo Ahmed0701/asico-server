@@ -33,6 +33,7 @@ export type VillaCounterRow = {
 // Maintenance villas still open, and solved.
 export type MaintenanceCounterRow = { open: Count; solved: Count };
 export type OwnerNoteCounterRow = { open: Count; done: Count };
+export type TodoCounterRow = { open: Count; overdue: Count; done: Count };
 export type StoreCounterRow = { itemCount: Count; lowCount: Count; outCount: Count };
 export type PaymentCounterRow = {
   pendingCount: Count;
@@ -354,6 +355,17 @@ export class DashboardRepository {
         count(*) FILTER (WHERE o."doneAt" IS NOT NULL) AS "done"
       FROM "OwnerNote" o${whereVillaIdScope('o."villaId"')}`;
     return only(rows, "owner notes");
+  }
+
+  // `today` is YYYY-MM-DD in APP_TIMEZONE: an open to-do due before it is overdue.
+  async todoCounters(today: string, db: Db = prisma): Promise<TodoCounterRow> {
+    const rows = await db.$queryRaw<TodoCounterRow[]>`
+      SELECT
+        count(*) FILTER (WHERE t."doneAt" IS NULL) AS "open",
+        count(*) FILTER (WHERE t."doneAt" IS NULL AND t."dueDate" < ${today}::date) AS "overdue",
+        count(*) FILTER (WHERE t."doneAt" IS NOT NULL) AS "done"
+      FROM "Todo" t`;
+    return only(rows, "to-dos");
   }
 
   async foremanMissionCounters(db: Db = prisma): Promise<ForemanMissionCounterRow> {

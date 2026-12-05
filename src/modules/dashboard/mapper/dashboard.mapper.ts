@@ -19,6 +19,7 @@ import type {
   LabourCounterRow,
   MaintenanceCounterRow,
   OwnerNoteCounterRow,
+  TodoCounterRow,
   StoreCounterRow,
   PaymentCounterRow,
   ForemanMissionCounterRow,
@@ -55,6 +56,7 @@ export type SummaryParts = {
   totalLabour: { today: bigint | number; yesterday: bigint | number } | null;
   maintenance: MaintenanceCounterRow | null;
   ownerNotes: OwnerNoteCounterRow | null;
+  todos: TodoCounterRow | null;
   store: StoreCounterRow | null;
   payments: PaymentCounterRow | null;
   foremanMissions: ForemanMissionCounterRow | null;
@@ -183,6 +185,11 @@ export function toSummaryDto(
       itemCount: toNumber(parts.store.itemCount),
       lowCount: toNumber(parts.store.lowCount),
       outCount: toNumber(parts.store.outCount),
+    },
+    todos: parts.todos && {
+      open: toNumber(parts.todos.open),
+      overdue: toNumber(parts.todos.overdue),
+      done: toNumber(parts.todos.done),
     },
     generatedAt: generatedAt.toISOString(),
   };

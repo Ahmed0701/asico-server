@@ -20,6 +20,8 @@ vi.mock(
 import { createApp } from "../../src/app.js";
 import { withVillaScope } from "../../src/core/scope/villa-scope.js";
 import { signAccessToken } from "../../src/core/security/jwt.js";
+import { DashboardRepository } from "../../src/modules/dashboard/repository/dashboard.repository.js";
+import { SmallWorksAlertsRepository } from "../../src/modules/notifications/repository/small-works-alerts.repository.js";
 
 type Todo = { id: string; text: string; done: boolean; overdue: boolean; version: number };
 
@@ -257,5 +259,65 @@ describe.skipIf(!RUN)("to-dos on a real database (real HTTP, scratch schema)", (
     expect((await as("admin").get(`/todos/${todo.id}`)).body.data.createdBy).toBeNull();
     await q(`DELETE FROM "Villa" WHERE "id" = $1`, [villa]);
     expect((await q(`SELECT 1 FROM "Todo" WHERE "id" = $1`, [todo.id])).rowCount).toBe(0);
+  });
+  it("reminds the open overdue to-dos once a day, to who may read to-dos but not to an electrical engineer, and counts them", async () => {
+    const alerts = new SmallWorksAlertsRepository();
+    const db = scratch.prisma as never;
+    const today = "2030-06-10";
+    // Only the to-dos made here are past 2030-06-10's day before: the others are due long after or long before.
+    const villa = await newVilla();
+    const add = async (text: string, dueDate: string | null, villaId: string | null = villa) =>
+      (await as("admin").post("/todos").send({ text, villaId, dueDate })).body.data as Todo;
+    const late = await add("Late with a villa", "2030-06-01");
+    const general = await add("Late and general", "2030-06-09", null);
+    await add("Due today", "2030-06-10");
+    const doneLate = await add("Late but done", "2030-06-02");
+    await as("admin").patch(`/todos/${doneLate.id}`).send({ done: true });
+
+    const due = (await alerts.findTodosToRemind(today, db)).filter((one) =>
+      [late.id, general.id, doneLate.id].includes(one.id),
+    );
+    expect(due.map((one) => [one.id, one.villaNumber])).toEqual([
+      [late.id, expect.stringMatching(/^T-/)],
+      [general.id, "-"],
+    ]);
+
+    const recipients = await alerts.recipientIds(db, "todos:read", true);
+    expect(recipients).toEqual(expect.arrayContaining(["admin", "viewer", "editor"]));
+    expect(recipients).not.toContain("elec");
+    expect(recipients).not.toContain("none");
+
+    expect(await alerts.createTodoNotifications(due, today, recipients, db)).toBe(2);
+    // The same day again: nothing new.
+    const again = (await alerts.findTodosToRemind(today, db)).filter((one) =>
+      [late.id, general.id].includes(one.id),
+    );
+    expect(again).toEqual([]);
+    const saved = (
+      await q(`SELECT "data" FROM "Notification" WHERE "todoId" = $1 AND "kind" = 'TODO_OVERDUE'`, [
+        general.id,
+      ])
+    ).rows[0].data;
+    expect(saved).toEqual({
+      villaNumber: "-",
+      description: "Late and general",
+      contractorName: "-",
+      endDate: "2030-06-09",
+    });
+
+    const counts = await new DashboardRepository().todoCounters(today, db);
+    const expected = (
+      await q(
+        `SELECT count(*) FILTER (WHERE "doneAt" IS NULL) AS open,
+                count(*) FILTER (WHERE "doneAt" IS NULL AND "dueDate" < '2030-06-10') AS overdue,
+                count(*) FILTER (WHERE "doneAt" IS NOT NULL) AS done FROM "Todo"`,
+      )
+    ).rows[0];
+    expect(counts).toEqual({
+      open: BigInt(expected.open),
+      overdue: BigInt(expected.overdue),
+      done: BigInt(expected.done),
+    });
+    expect(Number(counts.overdue)).toBeGreaterThanOrEqual(2);
   });
 });

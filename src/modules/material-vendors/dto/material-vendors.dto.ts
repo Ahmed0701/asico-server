@@ -24,6 +24,9 @@ export type VillaVendorsSummaryDto = {
   // Of them, the villas with a switchgear factory assigned, and with a cable factory.
   withSwitchgear: number;
   withCable: number;
+  // Of them, the villas whose finishing fittings are by the owner, and by the company.
+  fittingsByOwner: number;
+  fittingsByCompany: number;
   // Every villa of the project (on the list or not, whatever the filters) with no factory assigned at all.
   withNone: number;
 };
@@ -39,4 +42,5 @@ export type VendorFilters = {
   search?: string | undefined;
   factoryId?: string | undefined;
   missing?: FactoryTypeValue | undefined;
+  fittings?: FinishingFittingsValue | "NONE" | undefined;
 };

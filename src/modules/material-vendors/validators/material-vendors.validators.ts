@@ -12,6 +12,10 @@ export const listVillaVendorsQuerySchema = paginationQuerySchema.extend({
   factoryId: uuid.optional(),
   // The villas with no factory of that type assigned yet.
   missing: z.enum(FACTORY_TYPES, { error: "validation.factoryTypeInvalid" }).optional(),
+  // The villas whose finishing fittings are by the owner, by the company, or not chosen yet (NONE).
+  fittings: z
+    .enum([...FINISHING_FITTINGS, "NONE"], { error: "validation.finishingFittingsFilterInvalid" })
+    .optional(),
   sort: z
     .string()
     .regex(/^villaNumber(:(asc|desc))?$/, { error: "validation.sortVillaVendorsInvalid" })

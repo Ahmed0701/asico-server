@@ -388,6 +388,7 @@ describe("what each user may see", () => {
     "foremanMissions",
     "payments",
     "store",
+    "todos",
   ] as const;
   // The keys each card fills.
   const CARD_KEYS: Record<DashboardCard, readonly (typeof KEYS)[number][]> = {
@@ -405,6 +406,7 @@ describe("what each user may see", () => {
     foremanMissions: ["foremanMissions"],
     payments: ["payments"],
     store: ["store"],
+    todos: ["todos"],
   };
 
   const employee = (...codes: string[]) => {
@@ -434,6 +436,7 @@ describe("what each user may see", () => {
       foremanMissions: ["foreman-missions:read"],
       payments: ["payments:read"],
       store: ["store:read"],
+      todos: ["todos:read"],
     });
   });
 
@@ -465,6 +468,7 @@ describe("what each user may see", () => {
       foremanMissions: null,
       payments: null,
       store: null,
+      todos: null,
       generatedAt: NOW.toISOString(),
     });
   });
@@ -531,6 +535,7 @@ describe("what each user may see", () => {
       "foreman-missions:read",
       "payments:read",
       "store:read",
+      "todos:read",
     );
 
     expect(nullKeys(await service().summary(all))).toEqual([]);

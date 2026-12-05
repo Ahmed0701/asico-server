@@ -34,6 +34,7 @@ export const CARD_PERMISSIONS = {
   foremanMissions: [PERMISSIONS.FOREMAN_MISSIONS_READ],
   payments: [PERMISSIONS.PAYMENTS_READ],
   store: [PERMISSIONS.STORE_READ],
+  todos: [PERMISSIONS.TODOS_READ],
 } as const satisfies Record<string, readonly Permission[]>;
 
 export type DashboardCard = keyof typeof CARD_PERMISSIONS;
@@ -138,6 +139,9 @@ export type DashboardSummaryDto = {
   } | null;
   // The store (store:read), over every active item: how many, how many are low in some store, how many have no stock at all.
   store: { itemCount: number; lowCount: number; outCount: number } | null;
+  // To-dos (todos:read; never for a user linked to an electrical engineer): the open ones, of them the ones past their due
+  // date (APP_TIMEZONE), and the ones checked as done.
+  todos: { open: number; overdue: number; done: number } | null;
   generatedAt: string;
 };
 

@@ -8,6 +8,7 @@ import type {
   MaintenanceCounterRow,
   OwnerNoteCounterRow,
   StoreCounterRow,
+  TodoCounterRow,
   PaymentCounterRow,
   ForemanMissionCounterRow,
   DashboardRepository,
@@ -174,6 +175,10 @@ export class InMemoryDashboardRepository implements DashboardRepository {
   // The in-memory store has no store items: every count is zero.
   async storeCounters(): Promise<StoreCounterRow> {
     return { itemCount: 0, lowCount: 0, outCount: 0 };
+  }
+
+  async todoCounters(): Promise<TodoCounterRow> {
+    return { open: 0, overdue: 0, done: 0 };
   }
 
   async ownerNoteCounters(): Promise<OwnerNoteCounterRow> {

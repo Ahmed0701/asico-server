@@ -74,6 +74,7 @@ export class MaterialVendorsService {
         continue;
       if (query.missing === "SWITCHGEAR" && item.switchgear) continue;
       if (query.missing === "CABLE" && item.cable) continue;
+      if (query.fittings && (item.finishingFittings ?? "NONE") !== query.fittings) continue;
       if (term) {
         const texts = [item.villa.villaNumber, item.villa.location, item.switchgear?.name, item.cable?.name];
         if (!texts.some((text) => text?.toLocaleLowerCase().includes(term))) continue;
@@ -91,6 +92,8 @@ export class MaterialVendorsService {
         villaCount: items.length,
         withSwitchgear: items.filter((item) => item.switchgear).length,
         withCable: items.filter((item) => item.cable).length,
+        fittingsByOwner: items.filter((item) => item.finishingFittings === "BY_OWNER").length,
+        fittingsByCompany: items.filter((item) => item.finishingFittings === "BY_COMPANY").length,
         withNone: await this.repository.countUnassigned(),
       },
     };

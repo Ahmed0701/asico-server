@@ -120,6 +120,7 @@ describe("migration order", () => {
       "single_store",
       "todos",
       "villa_finishing_fittings",
+      "todo_overdue_alerts",
     ]);
   });
 

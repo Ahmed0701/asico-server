@@ -45,6 +45,14 @@ export type ForemanMissionToRemind = {
   notes: string;
 };
 
+// An open to-do past its due date that has no reminder yet for the day. `villaNumber` is "-" for a to-do about no villa.
+export type TodoToRemind = {
+  id: string;
+  villaNumber: string;
+  text: string;
+  dueDate: Date;
+};
+
 // The reminder shows the start of a long note; the page has the whole text.
 const REMINDER_TEXT_LENGTH = 300;
 
@@ -337,6 +345,66 @@ export class SmallWorksAlertsRepository {
     return made.length;
   }
 
+  // The open to-dos due before `today` (APP_TIMEZONE, YYYY-MM-DD) with no TODO_OVERDUE for today yet: one reminder per
+  // to-do and day, however often the job runs. A to-do checked as done is skipped from then on.
+  findTodosToRemind(today: string, db: Db): Promise<TodoToRemind[]> {
+    return db.$queryRaw<TodoToRemind[]>(Prisma.sql`
+      SELECT t."id", COALESCE(v."villaNumber", '-') AS "villaNumber", t."text", t."dueDate"
+      FROM "Todo" t
+      LEFT JOIN "Villa" v ON v."id" = t."villaId"
+      WHERE t."doneAt" IS NULL AND t."dueDate" < ${today}::date
+        AND NOT EXISTS (
+          SELECT 1 FROM "Notification" n
+          WHERE n."todoId" = t."id" AND n."kind" = 'TODO_OVERDUE' AND n."endDate" = ${today}::date
+        )
+      ORDER BY t."dueDate" ASC, t."id" ASC`);
+  }
+
+  // Saves one TODO_OVERDUE per to-do for `today` and a copy for every recipient. The unique key (to-do, kind, day) has the
+  // last word, as for the works. Returns how many this call really made.
+  async createTodoNotifications(
+    todos: readonly TodoToRemind[],
+    today: string,
+    recipientIds: readonly string[],
+    db: Db,
+  ): Promise<number> {
+    if (todos.length === 0) {
+      return 0;
+    }
+    const day = new Date(`${today}T00:00:00.000Z`);
+    const planned = todos.map((todo) => ({ id: randomUUID(), todo }));
+    await db.notification.createMany({
+      data: planned.map(({ id, todo }) => ({
+        id,
+        kind: "TODO_OVERDUE" as const,
+        todoId: todo.id,
+        endDate: day,
+        data: {
+          villaNumber: todo.villaNumber,
+          description:
+            todo.text.length > REMINDER_TEXT_LENGTH
+              ? `${todo.text.slice(0, REMINDER_TEXT_LENGTH)}...`
+              : todo.text,
+          contractorName: "-",
+          // The day it was due.
+          endDate: todo.dueDate.toISOString().slice(0, 10),
+        } satisfies NotificationData,
+      })),
+      skipDuplicates: true,
+    });
+    const made = await db.notification.findMany({
+      where: { id: { in: planned.map(({ id }) => id) } },
+      select: { id: true },
+    });
+    if (made.length > 0 && recipientIds.length > 0) {
+      await db.notificationRecipient.createMany({
+        data: made.flatMap(({ id }) => recipientIds.map((userId) => ({ notificationId: id, userId }))),
+        skipDuplicates: true,
+      });
+    }
+    return made.length;
+  }
+
   // The pending payments due before `today` (APP_TIMEZONE, YYYY-MM-DD) with no PAYMENT_OVERDUE for today yet: one reminder
   // per payment and day, however often the job runs, until it is marked paid.
   findPaymentsToRemind(today: string, db: Db): Promise<PaymentToRemind[]> {
@@ -398,11 +466,22 @@ export class SmallWorksAlertsRepository {
 
   // Who sees a notification: the active ADMIN users, and the active users who hold the permission to read what it is about
   // (small-works:read by default, open-works:read for the open works).
-  async recipientIds(db: Db, permission: string = PERMISSIONS.SMALL_WORKS_READ): Promise<string[]> {
+  // `notForEngineers`: leaves out the employees linked to an electrical engineer (they never see that page).
+  async recipientIds(
+    db: Db,
+    permission: string = PERMISSIONS.SMALL_WORKS_READ,
+    notForEngineers = false,
+  ): Promise<string[]> {
     const users = await db.user.findMany({
       where: {
         isActive: true,
-        OR: [{ role: "ADMIN" }, { permissions: { some: { permission: { code: permission } } } }],
+        OR: [
+          { role: "ADMIN" },
+          {
+            permissions: { some: { permission: { code: permission } } },
+            ...(notForEngineers && { electricalEngineer: { is: null } }),
+          },
+        ],
       },
       select: { id: true },
       orderBy: { id: "asc" },
