@@ -126,6 +126,19 @@ describe.skipIf(!RUN)("the villa scope on a real database (scratch schema)", () 
     expect((await villas.list(query())).meta.total).toBe(2);
   });
 
+  it("the MEW follow up picker leaves out the villas on follow up, in inspection or passed", async () => {
+    const villas = new VillasService();
+    const free = async () => (await villas.options({ mewFree: true })).map((v) => v.villaNumber);
+    expect(await free()).toEqual(["V-A", "V-B"]);
+    for (const column of ["mewFollowUpAt", "mewInspectionAt", "mewInspectionPassedAt"]) {
+      await q(`UPDATE "Villa" SET "${column}" = now() WHERE "id" = 'va'`);
+      expect(await free()).toEqual(["V-B"]);
+      expect((await villas.options()).map((v) => v.villaNumber)).toEqual(["V-A", "V-B"]);
+      await q(`UPDATE "Villa" SET "${column}" = NULL WHERE "id" = 'va'`);
+    }
+    expect(await free()).toEqual(["V-A", "V-B"]);
+  });
+
   it("every villa-related list follows the scope, raw SQL and Prisma alike", async () => {
     const works = new OpenWorksService();
     expect(villasOf((await asE1(() => works.list(query()))).items)).toEqual(["V-A"]);

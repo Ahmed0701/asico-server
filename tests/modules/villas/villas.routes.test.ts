@@ -632,6 +632,32 @@ describe("GET /villas/options and /villas/filters", () => {
     expect(JSON.stringify(res.body)).not.toMatch(/must not leak/);
   });
 
+  it("options: mewFree=true leaves out the villas on MEW follow up, in MEW inspection or passed", async () => {
+    const { p1, p2 } = seed();
+    const free = addVilla({ villaNumber: "P-000", plot: "free" });
+    const followed = addVilla({ villaNumber: "P-0001", plot: "followed", mewFollowUpAt: new Date() });
+    const inspected = addVilla({ villaNumber: "P-0002", plot: "inspected", mewInspectionAt: new Date() });
+    const passed = addVilla({ villaNumber: "P-0003", plot: "passed", mewInspectionPassedAt: new Date() });
+
+    const all = await asAdmin("get", "/options");
+    const res = await asAdmin("get", "/options?mewFree=true");
+
+    expect(all.body.data.map((v: { id: string }) => v.id)).toEqual(
+      expect.arrayContaining([followed.id, inspected.id, passed.id]),
+    );
+    const ids = res.body.data.map((v: { id: string }) => v.id);
+    expect(ids).toEqual(expect.arrayContaining([free.id, p1.id, p2.id]));
+    expect(ids).not.toContain(inspected.id);
+    expect(ids).not.toContain(passed.id);
+    expect(ids).not.toContain(followed.id);
+  });
+
+  it("options: rejects a mewFree that is not true or false", async () => {
+    const res = await asAdmin("get", "/options?mewFree=yes");
+
+    expect(res.status).toBe(400);
+  });
+
   it("options: returns at most 1000 entries", async () => {
     for (let i = 0; i < 1005; i++)
       addVilla({ villaNumber: `BULK-${String(i).padStart(4, "0")}`, plot: `b${i}` });

@@ -143,12 +143,21 @@ export const listVillasQuerySchema = paginationQuerySchema
     path: ["targetTo"],
   });
 
+// The villa picker: `mewFree=true` keeps only the villas not on MEW follow up, not in MEW inspection and not passed.
+export const villaOptionsQuerySchema = z.object({
+  mewFree: z
+    .enum(["true", "false"], { error: "validation.booleanInvalid" })
+    .transform((value) => value === "true")
+    .optional(),
+});
+
 // The fields of a villa that are plain text, for the import to check a cell by the same rule as a request.
 export { currency as villaCurrencyField, ownerName as villaOwnerNameField, text as villaTextField };
 
 export type CreateVillaInput = z.output<typeof createVillaSchema>;
 export type UpdateVillaInput = z.output<typeof updateVillaSchema>;
 export type ListVillasQuery = z.output<typeof listVillasQuerySchema>;
+export type VillaOptionsQuery = z.output<typeof villaOptionsQuerySchema>;
 
 // The villa's MEW states: either or both, each NOT_SUBMITTED, RUNNING or APPROVED.
 const mewState = z.enum(MEW_STATES, { error: "validation.mewStateInvalid" });

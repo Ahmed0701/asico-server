@@ -47,6 +47,7 @@ import type {
   ListVillasQuery,
   MewStatesInput,
   UpdateVillaInput,
+  VillaOptionsQuery,
 } from "../validators/villas.validators.js";
 import { contractorChangeHooks, type ContractorChangeHook } from "./villa-hooks.js";
 import { buildVillaReferences, type VillaReferences } from "./villa-references.js";
@@ -251,8 +252,8 @@ export class VillasService {
     return { items: rows.map(toListItemDto), meta: buildMeta(page, limit, total) };
   }
 
-  async options(): Promise<VillaOptionDto[]> {
-    return (await this.repository.options()).map(toOptionDto);
+  async options(query: VillaOptionsQuery = {}): Promise<VillaOptionDto[]> {
+    return (await this.repository.options({ mewFree: query.mewFree === true })).map(toOptionDto);
   }
 
   filters(): Promise<VillaFiltersDto> {

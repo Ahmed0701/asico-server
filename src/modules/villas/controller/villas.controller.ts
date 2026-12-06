@@ -3,7 +3,12 @@ import type { Request, Response } from "express";
 import { setVersionHeaders } from "../../../core/concurrency/version.js";
 import { actorOf, contextOf } from "../../../core/middleware/requestContext.js";
 import { VillasService } from "../service/villas.service.js";
-import type { CreateVillaInput, ListVillasQuery, UpdateVillaInput } from "../validators/villas.validators.js";
+import type {
+  CreateVillaInput,
+  ListVillasQuery,
+  UpdateVillaInput,
+  VillaOptionsQuery,
+} from "../validators/villas.validators.js";
 
 function idOf(req: Request): string {
   return (req.validated.params as { id: string }).id;
@@ -17,8 +22,8 @@ export class VillasController {
     res.status(200).json({ data: items, meta });
   };
 
-  options = async (_req: Request, res: Response): Promise<void> => {
-    res.status(200).json({ data: await this.service.options() });
+  options = async (req: Request, res: Response): Promise<void> => {
+    res.status(200).json({ data: await this.service.options(req.validated.query as VillaOptionsQuery) });
   };
 
   filters = async (_req: Request, res: Response): Promise<void> => {

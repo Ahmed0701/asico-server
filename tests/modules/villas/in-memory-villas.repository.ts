@@ -528,8 +528,13 @@ export class InMemoryVillasRepository implements VillasRepository {
     );
   }
 
-  async options() {
+  async options(filter: { mewFree?: boolean } = {}) {
     return [...villaTables.villas]
+      .filter(
+        (p) =>
+          !filter.mewFree ||
+          (p.mewFollowUpAt === null && p.mewInspectionAt === null && p.mewInspectionPassedAt === null),
+      )
       .sort((a, b) => a.villaNumber.localeCompare(b.villaNumber))
       .slice(0, MAX_OPTIONS)
       .map((p) => ({ id: p.id, villaNumber: p.villaNumber, extra: "must not leak" }));

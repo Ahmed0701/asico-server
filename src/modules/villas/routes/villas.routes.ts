@@ -17,6 +17,7 @@ import {
   listVillasQuerySchema,
   mewStatesSchema,
   updateVillaSchema,
+  villaOptionsQuerySchema,
 } from "../validators/villas.validators.js";
 
 const controller = new VillasController();
@@ -34,7 +35,12 @@ villasRouter.get(
   controller.list,
 );
 // "options" and "filters" must stay above "/villas/:id", otherwise they would be read as ids.
-villasRouter.get("/villas/options", ...can(PERMISSIONS.VILLAS_READ), controller.options);
+villasRouter.get(
+  "/villas/options",
+  ...can(PERMISSIONS.VILLAS_READ),
+  validate(villaOptionsQuerySchema, "query"),
+  controller.options,
+);
 villasRouter.get("/villas/filters", ...can(PERMISSIONS.VILLAS_READ), controller.filters);
 // Import: the template and the upload share the permission and the rate limit. The Idempotency-Key is required, so a
 // retried upload never imports twice. (The export is on the exports router, which is mounted before this one.) Both stay

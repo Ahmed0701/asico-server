@@ -392,8 +392,15 @@ export class VillasRepository {
     return new Map(rows.map((row) => [row.id, { doneRatio: row.doneRatio, phaseCount: row.phaseCount }]));
   }
 
-  options(db: Db = prisma): Promise<{ id: string; villaNumber: string }[]> {
+  // `mewFree`: only the villas not on MEW follow up, not in MEW inspection and not passed.
+  options(
+    filter: { mewFree?: boolean } = {},
+    db: Db = prisma,
+  ): Promise<{ id: string; villaNumber: string }[]> {
     return db.villa.findMany({
+      where: filter.mewFree
+        ? { mewFollowUpAt: null, mewInspectionAt: null, mewInspectionPassedAt: null }
+        : {},
       select: { id: true, villaNumber: true },
       orderBy: [{ villaNumber: "asc" }, { id: "asc" }],
       take: MAX_OPTIONS,
