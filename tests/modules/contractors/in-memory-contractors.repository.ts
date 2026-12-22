@@ -28,6 +28,7 @@ type StoredContractor = {
   phone: string;
   email: string | null;
   civilId?: string | null;
+  fullName?: string | null;
   status: PartyStatusValue;
   version: number;
   createdAt: Date;
@@ -123,6 +124,7 @@ function toRow(contractor: StoredContractor): ContractorRow {
     phone: contractor.phone,
     email: contractor.email,
     civilId: contractor.civilId ?? null,
+    fullName: contractor.fullName ?? null,
     status: contractor.status,
     version: contractor.version,
     createdAt: contractor.createdAt,

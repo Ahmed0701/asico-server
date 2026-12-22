@@ -16,6 +16,7 @@ import {
   applicationsQuerySchema,
   manualPaymentSchema,
   monthlyProgressQuerySchema,
+  owedByMonthQuerySchema,
   paymentParams,
   villaPaymentParams,
 } from "../validators/monthly-progress.validators.js";
@@ -35,6 +36,17 @@ monthlyProgressRouter.get(
   denyEngineerScope,
   validate(monthlyProgressQuerySchema, "query"),
   controller.list,
+);
+
+// What is owed, grouped by the month the work was finished in: each month its villas and total (villas:read, like the
+// list). Never by a user linked to an electrical engineer.
+monthlyProgressRouter.get(
+  "/monthly-progress/months",
+  auth,
+  requirePermission(PERMISSIONS.VILLAS_READ),
+  denyEngineerScope,
+  validate(owedByMonthQuerySchema, "query"),
+  controller.owedByMonth,
 );
 
 // The Monthly Payments list (its search and filters) as one Payment Application form per villa, for what is owed now:

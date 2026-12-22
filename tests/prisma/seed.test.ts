@@ -25,7 +25,7 @@ describe("seedPermissions", () => {
   it("upserts every permission code without touching existing rows", async () => {
     await expect(seedPermissions(db)).resolves.toBe(PERMISSION_CODES.length);
 
-    expect(upsert).toHaveBeenCalledTimes(105);
+    expect(upsert).toHaveBeenCalledTimes(106);
     for (const code of PERMISSION_CODES) {
       expect(upsert).toHaveBeenCalledWith({ where: { code }, update: {}, create: { code } });
     }
@@ -42,6 +42,7 @@ describe("seedPermissions", () => {
         "villas:progress",
         "villas:inspection",
         "villas:import",
+        "villas:stop",
         "villa-documents:upload",
       ]),
     );

@@ -54,6 +54,9 @@ type Party = { id: string; name: string };
 // been deleted since.
 export type VillaMarkDto = { at: string; by: Party | null };
 
+// The villa's work is stopped: since when, by whom (null: the user is gone) and why.
+export type VillaWorkStopDto = { at: string; by: Party | null; reason: string };
+
 export type VillaListItemDto = {
   id: string;
   villaNumber: string;
@@ -94,6 +97,9 @@ export type VillaListItemDto = {
   mewInspectionDate: string | null;
   // The day MEW connected the villa's electricity, YYYY-MM-DD; null until it is set (PATCH /villas/:id/mew-states).
   electricityConnectionDate: string | null;
+  // Set by a person with villas:stop (POST /villas/:id/work-stop). null: the villa is working. While set, no work or
+  // payment can be added to the villa (409 VILLA_WORK_STOPPED).
+  workStop: VillaWorkStopDto | null;
   version: number;
   createdAt: string;
   updatedAt: string;

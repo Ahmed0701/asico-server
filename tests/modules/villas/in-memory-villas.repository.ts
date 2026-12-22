@@ -16,6 +16,8 @@ import type {
   InspectionMark,
   LockedRefs,
   MarkRow,
+  WorkStopRow,
+  WorkStopValue,
   MewStatesPatch,
   MewStatesRow,
   VillaMark,
@@ -73,6 +75,9 @@ export type StoredVilla = {
   mewElecState: MewStateValue;
   mewInspectionDate: Date | null;
   electricityConnectionDate: Date | null;
+  workStoppedAt?: Date | null;
+  workStoppedById?: string | null;
+  workStopReason?: string | null;
   version: number;
   createdAt: Date;
   updatedAt: Date;
@@ -261,6 +266,9 @@ function toListRow(villa: StoredVilla): VillaListRow {
     mewElecState: villa.mewElecState,
     mewInspectionDate: villa.mewInspectionDate,
     electricityConnectionDate: villa.electricityConnectionDate,
+    workStoppedAt: villa.workStoppedAt ?? null,
+    workStoppedBy: userRef(villa.workStoppedById ?? null),
+    workStopReason: villa.workStopReason ?? null,
     version: villa.version,
     createdAt: villa.createdAt,
     updatedAt: villa.updatedAt,
@@ -614,6 +622,30 @@ export class InMemoryVillasRepository implements VillasRepository {
           : { mewInspectionPassedAt: at, mewInspectionPassedById: byId },
       { updatedAt: new Date(), version: villa.version + 1 },
     );
+    return true;
+  }
+
+  async findWorkStop(id: string): Promise<WorkStopRow | null> {
+    const villa = villaTables.villas.find((p) => p.id === id);
+    if (!villa) return null;
+    return {
+      at: villa.workStoppedAt ?? null,
+      byId: villa.workStoppedById ?? null,
+      reason: villa.workStopReason ?? null,
+    };
+  }
+
+  async setWorkStop(id: string, version: number, value: WorkStopValue): Promise<boolean> {
+    const villa = villaTables.villas.find((p) => p.id === id);
+    if (!villa) throw missingRowError();
+    if (villa.version !== version) return false;
+    Object.assign(villa, {
+      workStoppedAt: value?.at ?? null,
+      workStoppedById: value?.byId ?? null,
+      workStopReason: value?.reason ?? null,
+      updatedAt: new Date(),
+      version: villa.version + 1,
+    });
     return true;
   }
 

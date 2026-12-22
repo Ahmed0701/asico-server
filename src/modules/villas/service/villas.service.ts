@@ -48,6 +48,7 @@ import type {
   MewStatesInput,
   UpdateVillaInput,
   VillaOptionsQuery,
+  WorkStopInput,
 } from "../validators/villas.validators.js";
 import { contractorChangeHooks, type ContractorChangeHook } from "./villa-hooks.js";
 import { buildVillaReferences, type VillaReferences } from "./villa-references.js";
@@ -107,6 +108,11 @@ const notMewFollowUp = (ctx: RequestContext): AppError =>
   fail(ctx, 409, "errors.villaNotMewFollowUp", "VILLA_NOT_MEW_FOLLOW_UP");
 const alreadyMewInspection = (ctx: RequestContext): AppError =>
   fail(ctx, 409, "errors.villaAlreadyMewInspection", "VILLA_ALREADY_MEW_INSPECTION");
+// Stopping a villa that is stopped, or starting one that is working, is a conflict too.
+const alreadyWorkStopped = (ctx: RequestContext): AppError =>
+  fail(ctx, 409, "errors.villaAlreadyWorkStopped", "VILLA_ALREADY_WORK_STOPPED");
+const notWorkStopped = (ctx: RequestContext): AppError =>
+  fail(ctx, 409, "errors.villaNotWorkStopped", "VILLA_NOT_WORK_STOPPED");
 // MEW inspects a villa only after both files are approved: the AC and the electricity MEW states must be APPROVED.
 const mewNotApproved = (ctx: RequestContext): AppError =>
   fail(ctx, 409, "errors.villaMewNotApproved", "VILLA_MEW_NOT_APPROVED");
@@ -451,6 +457,83 @@ export class VillasService {
     expectedVersion?: number,
   ): Promise<VillaListItemDto> {
     return this.changeMark("mewInspectionPassed", actor, id, ctx, expectedVersion, false);
+  }
+
+  // Stops the work on the villa, with why: no work or payment can be added to it until it is started again.
+  stopWork(
+    actor: Actor,
+    id: string,
+    input: WorkStopInput,
+    ctx: RequestContext,
+    expectedVersion?: number,
+  ): Promise<VillaListItemDto> {
+    return this.changeWorkStop(actor, id, ctx, expectedVersion, input.reason);
+  }
+
+  // Starts the work on the villa again.
+  resumeWork(
+    actor: Actor,
+    id: string,
+    ctx: RequestContext,
+    expectedVersion?: number,
+  ): Promise<VillaListItemDto> {
+    return this.changeWorkStop(actor, id, ctx, expectedVersion, null);
+  }
+
+  // Like changeMark: lock the villa, check its version, refuse a stop that is already as asked, write it
+  // (compare-and-set) and audit it. `reason` null starts the work again.
+  private async changeWorkStop(
+    actor: Actor,
+    id: string,
+    ctx: RequestContext,
+    expectedVersion: number | undefined,
+    reason: string | null,
+  ): Promise<VillaListItemDto> {
+    const stopping = reason !== null;
+    try {
+      const updated = await this.repository.transaction(async (tx) => {
+        const version = await this.repository.lockVersion(id, tx);
+        if (version === null) {
+          throw notFound(ctx);
+        }
+        assertVersion(ctx.locale, expectedVersion, version);
+        const current = await this.repository.findWorkStop(id, tx);
+        if (!current) {
+          throw notFound(ctx);
+        }
+        if (stopping === (current.at !== null)) {
+          throw stopping ? alreadyWorkStopped(ctx) : notWorkStopped(ctx);
+        }
+        const value = stopping ? { at: new Date(), byId: actor.id, reason } : null;
+        if (!(await this.repository.setWorkStop(id, version, value, tx))) {
+          throw versionConflict(ctx.locale, (await this.repository.lockVersion(id, tx)) ?? version);
+        }
+        const snapshot = (stop: { at: Date | null; byId: string | null; reason: string | null } | null) => ({
+          workStoppedAt: stop?.at ? stop.at.toISOString() : null,
+          workStoppedById: stop?.byId ?? null,
+          workStopReason: stop?.reason ?? null,
+        });
+        await audit.record(
+          tx,
+          withMeta(ctx, {
+            actorId: actor.id,
+            action: stopping ? "villa.work_stop" : "villa.work_resume",
+            entity: ENTITY,
+            entityId: id,
+            before: snapshot(current),
+            after: snapshot(value),
+          }),
+        );
+        const row = await this.repository.findListRow(id, tx);
+        if (!row) {
+          throw notFound(ctx);
+        }
+        return row;
+      });
+      return toListItemDto(updated);
+    } catch (err) {
+      return this.mapWriteError(err, ctx);
+    }
   }
 
   // The same steps as changeInspection, on one of the MEW marks: lock the villa, check its version, refuse a mark that is

@@ -49,6 +49,9 @@ const scalars = {
   mewElecState: true,
   mewInspectionDate: true,
   electricityConnectionDate: true,
+  workStoppedAt: true,
+  workStoppedBy: { select: { id: true, name: true } },
+  workStopReason: true,
   version: true,
   createdAt: true,
   updatedAt: true,
@@ -117,6 +120,10 @@ export const VILLA_MARKS = ["mewFollowUp", "mewInspection", "mewInspectionPassed
 export type VillaMark = (typeof VILLA_MARKS)[number];
 // One of those marks as stored: when, and by whom (the user can be gone while the time stays). Set with InspectionMark.
 export type MarkRow = { at: Date | null; byId: string | null };
+
+// A villa's work stop as stored (all null: the villa is working), and as written (null: start it again).
+export type WorkStopRow = { at: Date | null; byId: string | null; reason: string | null };
+export type WorkStopValue = { at: Date; byId: string; reason: string } | null;
 // The villa's MEW details that a request changes: the two states and the inspection day (null clears it).
 export type MewStatesPatch = {
   mewAcState?: MewStateValue | undefined;
@@ -534,6 +541,29 @@ export class VillasRepository {
     const { count } = await db.villa.updateMany({
       where: { id, version },
       data: { ...markColumns(mark, value), version: { increment: 1 }, updatedAt: new Date() },
+    });
+    return count === 1;
+  }
+
+  async findWorkStop(id: string, db: Db): Promise<WorkStopRow | null> {
+    const row = await db.villa.findUnique({
+      where: { id },
+      select: { workStoppedAt: true, workStoppedById: true, workStopReason: true },
+    });
+    return row ? { at: row.workStoppedAt, byId: row.workStoppedById, reason: row.workStopReason } : null;
+  }
+
+  // Compare-and-set, like setMark: stops the villa's work (or starts it again) only if the villa is still at `version`.
+  async setWorkStop(id: string, version: number, value: WorkStopValue, db: Db): Promise<boolean> {
+    const { count } = await db.villa.updateMany({
+      where: { id, version },
+      data: {
+        workStoppedAt: value?.at ?? null,
+        workStoppedById: value?.byId ?? null,
+        workStopReason: value?.reason ?? null,
+        version: { increment: 1 },
+        updatedAt: new Date(),
+      },
     });
     return count === 1;
   }

@@ -72,6 +72,12 @@ export const permissionCodes = z
   .max(KNOWN_PERMISSIONS.size, { error: "validation.invalid" })
   .transform((codes) => [...new Set(codes)]);
 
+// A person's or company's full name, as written on a form. An empty value clears it (null).
+export const fullName = z.preprocess(
+  (value) => (typeof value === "string" && value.trim() === "" ? null : value),
+  z.string(required).trim().max(200, { error: "validation.fullNameTooLong" }).nullable(),
+);
+
 // Route params for `/something/:id`.
 // A Kuwaiti Civil ID: 12 digits. An empty value clears it (null).
 export const civilId = z.preprocess(

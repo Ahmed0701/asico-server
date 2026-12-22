@@ -93,6 +93,8 @@ export const ACTION_LABEL_KEYS = {
   "villa.mew_inspection_undo": "actions.villa.mew_inspection_undo",
   "villa.mew_inspection_passed": "actions.villa.mew_inspection_passed",
   "villa.mew_inspection_passed_undo": "actions.villa.mew_inspection_passed_undo",
+  "villa.work_stop": "actions.villa.work_stop",
+  "villa.work_resume": "actions.villa.work_resume",
   "maintenance.create": "actions.maintenance.create",
   "maintenance.update": "actions.maintenance.update",
   "maintenance.delete": "actions.maintenance.delete",

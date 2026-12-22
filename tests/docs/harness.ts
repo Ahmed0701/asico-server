@@ -49,7 +49,13 @@ function service(): ExportsService {
       list: vi.fn(async () => ({
         items: [],
         meta: { total: 0 },
-        summary: { villaCount: 0, owedCount: 0, totalDueMinor: 0, missingWorkOrderCount: 0, contractors: [] },
+        summary: {
+          villaCount: 0,
+          owedCount: 0,
+          totalDueMinor: 0,
+          missingWorkOrderCount: 0,
+          contractors: [],
+        },
       })),
     } as never,
     contractors: {

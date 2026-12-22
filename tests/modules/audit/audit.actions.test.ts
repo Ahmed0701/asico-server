@@ -119,6 +119,8 @@ const ENGLISH: Record<string, string> = {
   "villa.mew_inspection_undo": "Took a villa off MEW inspection",
   "villa.mew_inspection_passed": "Checked a villa as passed MEW inspection",
   "villa.mew_inspection_passed_undo": "Took back a villa's passed MEW inspection",
+  "villa.work_stop": "Stopped the work on a villa",
+  "villa.work_resume": "Started the work on a villa again",
   "maintenance.create": "Added a maintenance villa",
   "maintenance.update": "Updated a maintenance villa",
   "maintenance.delete": "Deleted a maintenance villa",
@@ -205,7 +207,7 @@ const ENGLISH: Record<string, string> = {
 describe("action labels", () => {
   it("knows exactly the actions of the list above", () => {
     expect(Object.keys(ACTION_LABEL_KEYS).sort()).toEqual(Object.keys(ENGLISH).sort());
-    expect(Object.keys(ENGLISH)).toHaveLength(181);
+    expect(Object.keys(ENGLISH)).toHaveLength(183);
   });
 
   it.each(Object.entries(ENGLISH))("%s reads %j in English", (code, english) => {

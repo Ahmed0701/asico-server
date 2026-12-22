@@ -16,6 +16,7 @@ import {
   createVillaSchema,
   listVillasQuerySchema,
   mewStatesSchema,
+  workStopSchema,
   updateVillaSchema,
   villaOptionsQuerySchema,
 } from "../validators/villas.validators.js";
@@ -145,6 +146,25 @@ villasRouter.patch(
   validate(mewStatesSchema),
   ifMatch(),
   controller.setMewStates,
+);
+// Stopping the work on the villa (with why) and starting it again: villas:stop. While stopped, no work or payment can be
+// added to it.
+villasRouter.post(
+  "/villas/:id/work-stop",
+  ...can(PERMISSIONS.VILLAS_STOP),
+  validate(idParams, "params"),
+  validate(workStopSchema),
+  ifMatch(),
+  idempotent(),
+  controller.stopWork,
+);
+villasRouter.delete(
+  "/villas/:id/work-stop",
+  ...can(PERMISSIONS.VILLAS_STOP),
+  validate(idParams, "params"),
+  ifMatch(),
+  idempotent(),
+  controller.resumeWork,
 );
 // What deleting the villa removes with it (its open works, small works, payments...), to show before confirming.
 villasRouter.get(

@@ -476,6 +476,10 @@ describe("reading the list", () => {
           unpaidProgress: 22.5,
           workOrderMinor: 10_000_000,
           dueMinor: 2_250_000,
+          months: [
+            { month: "2026-09", fromRatio: 40, toRatio: 50, dueMinor: 1_000_000 },
+            { month: "2026-10", fromRatio: 50, toRatio: 62.5, dueMinor: 1_250_000 },
+          ],
         },
       ],
       meta: { page: 1, limit: 1000, total: 1, totalPages: 1 },
@@ -514,6 +518,7 @@ describe("reading the list", () => {
       "Last Payment (UTC)",
       "Last Payment Amount",
       "Unpaid Progress",
+      "Owed Months",
       "Work Order Value",
       "Owed Now",
     ]);
@@ -521,6 +526,7 @@ describe("reading the list", () => {
       villaNumber: "V-101",
       contractor: "Nile Builders",
       progressNow: "62.5%",
+      owedMonths: "2026-09 +10.0%, 2026-10 +12.5%",
       lastPaymentAmount: 1500,
       workOrderValue: 10000,
       owedNow: 2250,

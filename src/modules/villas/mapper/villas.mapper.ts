@@ -72,6 +72,14 @@ export function toListItemDto(row: VillaListRow): VillaListItemDto {
     mewElecState: row.mewElecState,
     mewInspectionDate: day(row.mewInspectionDate),
     electricityConnectionDate: day(row.electricityConnectionDate),
+    workStop:
+      row.workStoppedAt && row.workStopReason !== null
+        ? {
+            at: row.workStoppedAt.toISOString(),
+            by: row.workStoppedBy ? { id: row.workStoppedBy.id, name: row.workStoppedBy.name } : null,
+            reason: row.workStopReason,
+          }
+        : null,
     version: row.version,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),

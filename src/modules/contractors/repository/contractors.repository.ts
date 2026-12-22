@@ -21,6 +21,7 @@ const select = {
   phone: true,
   email: true,
   civilId: true,
+  fullName: true,
   status: true,
   version: true,
   createdAt: true,
@@ -144,6 +145,7 @@ export class ContractorsRepository {
       phone: string;
       email: string | null;
       civilId?: string | null;
+      fullName?: string | null;
       status: PartyStatusValue;
     },
     db: Db = prisma,
@@ -188,6 +190,7 @@ export class ContractorsRepository {
       phone?: string;
       email?: string | null;
       civilId?: string | null;
+      fullName?: string | null;
       status?: PartyStatusValue;
     },
     db: Db = prisma,

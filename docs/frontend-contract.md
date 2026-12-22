@@ -660,18 +660,19 @@ The firms that build villas. A villa has at most one contractor, and the records
 
 #### `ContractorDto`
 
-| Field        | Type               | Notes                                                                                         |
-| ------------ | ------------------ | --------------------------------------------------------------------------------------------- |
-| `id`         | `string`           | uuid                                                                                          |
-| `name`       | `string`           |                                                                                               |
-| `phone`      | `string`           | As typed: 5 to 20 characters, digits, spaces and dashes, an optional leading `+`.             |
-| `email`      | `string \| null`   | null when there is none.                                                                      |
-| `civilId`    | `string \| null`   | The Kuwaiti Civil ID, 12 digits; null until entered.                                          |
-| `status`     | `PartyStatusValue` | `ACTIVE` or `INACTIVE`. An inactive record stays, but cannot be given to a villa or a record. |
-| `villaCount` | `number`           | How many villas use it, counted when read.                                                    |
-| `version`    | `number`           | Counts the changes, from 1. Send it back as `If-Match` to refuse an overwrite.                |
-| `createdAt`  | `string`           | ISO 8601 instant, UTC.                                                                        |
-| `updatedAt`  | `string`           | ISO 8601 instant, UTC.                                                                        |
+| Field        | Type               | Notes                                                                                                 |
+| ------------ | ------------------ | ----------------------------------------------------------------------------------------------------- |
+| `id`         | `string`           | uuid                                                                                                  |
+| `name`       | `string`           |                                                                                                       |
+| `phone`      | `string`           | As typed: 5 to 20 characters, digits, spaces and dashes, an optional leading `+`.                     |
+| `email`      | `string \| null`   | null when there is none.                                                                              |
+| `civilId`    | `string \| null`   | The Kuwaiti Civil ID, 12 digits; null until entered.                                                  |
+| `fullName`   | `string \| null`   | The full name, written on the Payment Application form; null until entered (it then writes the name). |
+| `status`     | `PartyStatusValue` | `ACTIVE` or `INACTIVE`. An inactive record stays, but cannot be given to a villa or a record.         |
+| `villaCount` | `number`           | How many villas use it, counted when read.                                                            |
+| `version`    | `number`           | Counts the changes, from 1. Send it back as `If-Match` to refuse an overwrite.                        |
+| `createdAt`  | `string`           | ISO 8601 instant, UTC.                                                                                |
+| `updatedAt`  | `string`           | ISO 8601 instant, UTC.                                                                                |
 
 #### `ContractorOptionDto`
 
@@ -744,23 +745,25 @@ Every number counts the rows that **name the contractor** (a daily report, a sma
 
 <!-- body: createContractorSchema -->
 
-| Field     | Required | Type                                                                             | Notes |
-| --------- | -------- | -------------------------------------------------------------------------------- | ----- |
-| `name`    | Yes      | text, 1 to 100 characters                                                        |       |
-| `phone`   | Yes      | text, 5 to 20 characters: digits, spaces, dashes, a leading `+`                  |       |
-| `email`   | No       | email, lower-cased (a party's is optional: `null` or empty for none; not unique) |       |
-| `civilId` | No       | text, exactly 12 digits (the Kuwaiti Civil ID); `null` or empty clears it        |       |
-| `status`  | No       | `ACTIVE` or `INACTIVE`                                                           |       |
+| Field      | Required | Type                                                                                              | Notes |
+| ---------- | -------- | ------------------------------------------------------------------------------------------------- | ----- |
+| `name`     | Yes      | text, 1 to 100 characters                                                                         |       |
+| `phone`    | Yes      | text, 5 to 20 characters: digits, spaces, dashes, a leading `+`                                   |       |
+| `email`    | No       | email, lower-cased (a party's is optional: `null` or empty for none; not unique)                  |       |
+| `civilId`  | No       | text, exactly 12 digits (the Kuwaiti Civil ID); `null` or empty clears it                         |       |
+| `fullName` | No       | text, at most 200 characters (written on the Payment Application form); `null` or empty clears it |       |
+| `status`   | No       | `ACTIVE` or `INACTIVE`                                                                            |       |
 
 <!-- body: updateContractorSchema -->
 
-| Field     | Required | Type                                                                             | Notes |
-| --------- | -------- | -------------------------------------------------------------------------------- | ----- |
-| `name`    | No       | text, 1 to 100 characters                                                        |       |
-| `phone`   | No       | text, 5 to 20 characters: digits, spaces, dashes, a leading `+`                  |       |
-| `email`   | No       | email, lower-cased (a party's is optional: `null` or empty for none; not unique) |       |
-| `civilId` | No       | text, exactly 12 digits (the Kuwaiti Civil ID); `null` or empty clears it        |       |
-| `status`  | No       | `ACTIVE` or `INACTIVE`                                                           |       |
+| Field      | Required | Type                                                                                              | Notes |
+| ---------- | -------- | ------------------------------------------------------------------------------------------------- | ----- |
+| `name`     | No       | text, 1 to 100 characters                                                                         |       |
+| `phone`    | No       | text, 5 to 20 characters: digits, spaces, dashes, a leading `+`                                   |       |
+| `email`    | No       | email, lower-cased (a party's is optional: `null` or empty for none; not unique)                  |       |
+| `civilId`  | No       | text, exactly 12 digits (the Kuwaiti Civil ID); `null` or empty clears it                         |       |
+| `fullName` | No       | text, at most 200 characters (written on the Payment Application form); `null` or empty clears it |       |
+| `status`   | No       | `ACTIVE` or `INACTIVE`                                                                            |       |
 
 <!-- modules: contractors -->
 
@@ -779,36 +782,37 @@ The centre of the system: everything else (open works, reports, labour, progress
 
 #### `VillaListItemDto`
 
-| Field                       | Type                     | Notes                                                                                                                                                                                                                               |
-| --------------------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`                        | `string`                 | uuid                                                                                                                                                                                                                                |
-| `villaNumber`               | `string`                 |                                                                                                                                                                                                                                     |
-| `ownerName`                 | `string \| null`         |                                                                                                                                                                                                                                     |
-| `workOrderNumber`           | `string \| null`         | The work order (or contract) number, digits only; null until entered.                                                                                                                                                               |
-| `villaType`                 | `VillaTypeValue \| null` | How the villa is built: `ACICO_SYSTEM` or `CONVENTIONAL`. null when it has not been set.                                                                                                                                            |
-| `area`                      | `string`                 | The area's name, with its id beside it.                                                                                                                                                                                             |
-| `areaId`                    | `string`                 | The area's id.                                                                                                                                                                                                                      |
-| `block`                     | `string`                 |                                                                                                                                                                                                                                     |
-| `plot`                      | `string`                 |                                                                                                                                                                                                                                     |
-| `location`                  | `string`                 | "<area> . <block> . <plot>", as the list shows and sorts it.                                                                                                                                                                        |
-| `civilEngineer`             | `Party`                  | `{ id, name }`.                                                                                                                                                                                                                     |
-| `electricalEngineer`        | `Party \| null`          | `{ id, name }`, or null.                                                                                                                                                                                                            |
-| `contractor`                | `Party \| null`          | `{ id, name }`, or null while none is set.                                                                                                                                                                                          |
-| `startDate`                 | `string \| null`         | Calendar days, YYYY-MM-DD.                                                                                                                                                                                                          |
-| `targetDate`                | `string \| null`         |                                                                                                                                                                                                                                     |
-| `budgetMinor`               | `number \| null`         | The budget in minor units (an integer) with its ISO 4217 currency; both null when there is no budget.                                                                                                                               |
-| `currency`                  | `string \| null`         |                                                                                                                                                                                                                                     |
-| `progress`                  | `number`                 | Overall progress, 0 to 100: the progress ratios of the active phases whose open work on the villa is done (100) added up, never more than 100 (0 when none is done). Derived on read, never stored.                                 |
-| `mewFollowUp`               | `VillaMarkDto \| null`   | Set only by a person (POST /villas/:id/mew-follow-up). null: not on the MEW follow-up list.                                                                                                                                         |
-| `mewInspection`             | `VillaMarkDto \| null`   | Set only by a person (POST /villas/:id/mew-inspection). null: not on the MEW inspection list.                                                                                                                                       |
-| `mewInspectionPassed`       | `VillaMarkDto \| null`   | Set only by a person (POST /villas/:id/mew-inspection-passed). null: has not passed the MEW inspection.                                                                                                                             |
-| `mewAcState`                | `MewStateValue`          | Where the villa's file stands with MEW: NOT_SUBMITTED, RUNNING or APPROVED (PATCH /villas/:id/mew-states).                                                                                                                          |
-| `mewElecState`              | `MewStateValue`          |                                                                                                                                                                                                                                     |
-| `mewInspectionDate`         | `string \| null`         | The day MEW is to inspect the villa, YYYY-MM-DD; null until it is picked (PATCH /villas/:id/mew-states).                                                                                                                            |
-| `electricityConnectionDate` | `string \| null`         | The day MEW connected the villa's electricity, YYYY-MM-DD; null until it is set (PATCH /villas/:id/mew-states, on the MEW inspection passed page). Cleared with the other MEW details when the villa leaves the MEW follow-up list. |
-| `version`                   | `number`                 | Counts the changes, from 1. Send it back as `If-Match` to refuse an overwrite.                                                                                                                                                      |
-| `createdAt`                 | `string`                 | ISO 8601 instant, UTC.                                                                                                                                                                                                              |
-| `updatedAt`                 | `string`                 | ISO 8601 instant, UTC.                                                                                                                                                                                                              |
+| Field                       | Type                       | Notes                                                                                                                                                                                                                               |
+| --------------------------- | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                        | `string`                   | uuid                                                                                                                                                                                                                                |
+| `villaNumber`               | `string`                   |                                                                                                                                                                                                                                     |
+| `ownerName`                 | `string \| null`           |                                                                                                                                                                                                                                     |
+| `workOrderNumber`           | `string \| null`           | The work order (or contract) number, digits only; null until entered.                                                                                                                                                               |
+| `villaType`                 | `VillaTypeValue \| null`   | How the villa is built: `ACICO_SYSTEM` or `CONVENTIONAL`. null when it has not been set.                                                                                                                                            |
+| `area`                      | `string`                   | The area's name, with its id beside it.                                                                                                                                                                                             |
+| `areaId`                    | `string`                   | The area's id.                                                                                                                                                                                                                      |
+| `block`                     | `string`                   |                                                                                                                                                                                                                                     |
+| `plot`                      | `string`                   |                                                                                                                                                                                                                                     |
+| `location`                  | `string`                   | "<area> . <block> . <plot>", as the list shows and sorts it.                                                                                                                                                                        |
+| `civilEngineer`             | `Party`                    | `{ id, name }`.                                                                                                                                                                                                                     |
+| `electricalEngineer`        | `Party \| null`            | `{ id, name }`, or null.                                                                                                                                                                                                            |
+| `contractor`                | `Party \| null`            | `{ id, name }`, or null while none is set.                                                                                                                                                                                          |
+| `startDate`                 | `string \| null`           | Calendar days, YYYY-MM-DD.                                                                                                                                                                                                          |
+| `targetDate`                | `string \| null`           |                                                                                                                                                                                                                                     |
+| `budgetMinor`               | `number \| null`           | The budget in minor units (an integer) with its ISO 4217 currency; both null when there is no budget.                                                                                                                               |
+| `currency`                  | `string \| null`           |                                                                                                                                                                                                                                     |
+| `progress`                  | `number`                   | Overall progress, 0 to 100: the progress ratios of the active phases whose open work on the villa is done (100) added up, never more than 100 (0 when none is done). Derived on read, never stored.                                 |
+| `mewFollowUp`               | `VillaMarkDto \| null`     | Set only by a person (POST /villas/:id/mew-follow-up). null: not on the MEW follow-up list.                                                                                                                                         |
+| `mewInspection`             | `VillaMarkDto \| null`     | Set only by a person (POST /villas/:id/mew-inspection). null: not on the MEW inspection list.                                                                                                                                       |
+| `mewInspectionPassed`       | `VillaMarkDto \| null`     | Set only by a person (POST /villas/:id/mew-inspection-passed). null: has not passed the MEW inspection.                                                                                                                             |
+| `mewAcState`                | `MewStateValue`            | Where the villa's file stands with MEW: NOT_SUBMITTED, RUNNING or APPROVED (PATCH /villas/:id/mew-states).                                                                                                                          |
+| `mewElecState`              | `MewStateValue`            |                                                                                                                                                                                                                                     |
+| `mewInspectionDate`         | `string \| null`           | The day MEW is to inspect the villa, YYYY-MM-DD; null until it is picked (PATCH /villas/:id/mew-states).                                                                                                                            |
+| `electricityConnectionDate` | `string \| null`           | The day MEW connected the villa's electricity, YYYY-MM-DD; null until it is set (PATCH /villas/:id/mew-states, on the MEW inspection passed page). Cleared with the other MEW details when the villa leaves the MEW follow-up list. |
+| `workStop`                  | `VillaWorkStopDto \| null` | Set by a person with `villas:stop` (POST /villas/:id/work-stop). null: the villa is working. While set, no work or payment can be added to it (409 VILLA_WORK_STOPPED).                                                             |
+| `version`                   | `number`                   | Counts the changes, from 1. Send it back as `If-Match` to refuse an overwrite.                                                                                                                                                      |
+| `createdAt`                 | `string`                   | ISO 8601 instant, UTC.                                                                                                                                                                                                              |
+| `updatedAt`                 | `string`                   | ISO 8601 instant, UTC.                                                                                                                                                                                                              |
 
 #### `VillaDetailDto`
 
@@ -836,6 +840,7 @@ The centre of the system: everything else (open works, reports, labour, progress
 | `mewElecState`              | `MewStateValue`                       |                                                                                                                                                                                                                                     |
 | `mewInspectionDate`         | `string \| null`                      | The day MEW is to inspect the villa, YYYY-MM-DD; null until it is picked (PATCH /villas/:id/mew-states).                                                                                                                            |
 | `electricityConnectionDate` | `string \| null`                      | The day MEW connected the villa's electricity, YYYY-MM-DD; null until it is set (PATCH /villas/:id/mew-states, on the MEW inspection passed page). Cleared with the other MEW details when the villa leaves the MEW follow-up list. |
+| `workStop`                  | `VillaWorkStopDto \| null`            | Set by a person with `villas:stop` (POST /villas/:id/work-stop). null: the villa is working. While set, no work or payment can be added to it (409 VILLA_WORK_STOPPED).                                                             |
 | `version`                   | `number`                              | Counts the changes, from 1. Send it back as `If-Match` to refuse an overwrite.                                                                                                                                                      |
 | `createdAt`                 | `string`                              | ISO 8601 instant, UTC.                                                                                                                                                                                                              |
 | `updatedAt`                 | `string`                              | ISO 8601 instant, UTC.                                                                                                                                                                                                              |
@@ -852,6 +857,14 @@ The centre of the system: everything else (open works, reports, labour, progress
 | ----- | --------------- | ------------------------------------------------ |
 | `at`  | `string`        | ISO 8601 instant when the mark was put on.       |
 | `by`  | `Party \| null` | Who marked it, or null if that user was deleted. |
+
+#### `VillaWorkStopDto`
+
+| Field    | Type            | Notes                                              |
+| -------- | --------------- | -------------------------------------------------- |
+| `at`     | `string`        | ISO 8601 instant when the work was stopped.        |
+| `by`     | `Party \| null` | Who stopped it, or null if that user was deleted.  |
+| `reason` | `string`        | Why, as written when stopping it (1 to 500 chars). |
 
 #### `VillaOptionDto`
 
@@ -909,6 +922,11 @@ A villa as the list shows it (the `data` of one item):
   "mewElecState": "NOT_SUBMITTED",
   "mewInspectionDate": "2026-12-01",
   "electricityConnectionDate": null,
+  "workStop": {
+    "at": "2026-03-10T09:00:00.000Z",
+    "by": { "id": "6f1c1c1e-3a52-4c0e-9d57-2a3a3f0f9a11", "name": "Mona Adel" },
+    "reason": "The owner has not paid the third payment"
+  },
   "version": 3,
   "createdAt": "2026-01-10T08:00:00.000Z",
   "updatedAt": "2026-03-01T09:30:00.000Z"
@@ -989,7 +1007,7 @@ In this example `1250500` is 1,250.500 KWD: the dinar has three decimals, so `bu
 
 <!-- modules: villas -->
 
-**Errors:** `AREA_NOT_FOUND`, `CIVIL_ENGINEER_INACTIVE`, `CIVIL_ENGINEER_NOT_FOUND`, `CONTRACTOR_INACTIVE`, `CONTRACTOR_NOT_FOUND`, `ELECTRICAL_ENGINEER_INACTIVE`, `ELECTRICAL_ENGINEER_NOT_FOUND`, `IMPORT_DATA_CHANGED`, `NO_FILE_PROVIDED`, `VILLA_ALREADY_MEW_FOLLOW_UP`, `VILLA_ALREADY_MEW_INSPECTION`, `VILLA_ALREADY_MEW_INSPECTION_PASSED`, `VILLA_ENGINEER_OUT_OF_SCOPE`, `VILLA_MEW_NOT_APPROVED`, `VILLA_NOT_FOUND`, `VILLA_NOT_MEW_FOLLOW_UP`, `VILLA_NOT_MEW_INSPECTION`, `VILLA_NOT_MEW_INSPECTION_PASSED`, `VILLA_NUMBER_TAKEN`, `VILLA_PLOT_TAKEN`, `VILLA_VARIATION_ORDERS_PENDING`
+**Errors:** `AREA_NOT_FOUND`, `CIVIL_ENGINEER_INACTIVE`, `CIVIL_ENGINEER_NOT_FOUND`, `CONTRACTOR_INACTIVE`, `CONTRACTOR_NOT_FOUND`, `ELECTRICAL_ENGINEER_INACTIVE`, `ELECTRICAL_ENGINEER_NOT_FOUND`, `IMPORT_DATA_CHANGED`, `NO_FILE_PROVIDED`, `VILLA_ALREADY_MEW_FOLLOW_UP`, `VILLA_ALREADY_MEW_INSPECTION`, `VILLA_ALREADY_MEW_INSPECTION_PASSED`, `VILLA_ALREADY_WORK_STOPPED`, `VILLA_ENGINEER_OUT_OF_SCOPE`, `VILLA_MEW_NOT_APPROVED`, `VILLA_NOT_FOUND`, `VILLA_NOT_MEW_FOLLOW_UP`, `VILLA_NOT_MEW_INSPECTION`, `VILLA_NOT_MEW_INSPECTION_PASSED`, `VILLA_NOT_WORK_STOPPED`, `VILLA_NUMBER_TAKEN`, `VILLA_PLOT_TAKEN`, `VILLA_VARIATION_ORDERS_PENDING`
 
 ### Phase progress
 
@@ -1410,57 +1428,71 @@ The Orders tab of Materials. `GET /material-orders` answers `{ data: MaterialOrd
 
 ### Monthly progress
 
-The Monthly Payments page. `GET /monthly-progress` answers `{ data: MonthlyProgressItemDto[], meta, summary: MonthlyProgressSummaryDto }` (needs `villas:read`): each villa's progress now (worked out from its open works with the active phases' ratios), when its open works last changed, its last payment, and what its contractor is owed now: the progress since that payment times the villa's Work Order Value.
+The Monthly Payments page. `GET /monthly-progress` answers `{ data: MonthlyProgressItemDto[], meta, summary: MonthlyProgressSummaryDto }` (needs `villas:read`): each villa's progress now (worked out from its open works with the active phases' ratios), when its open works last changed, its last payment, and what its contractor is owed month by month (`months`): each payment pays the progress finished in one month. A villa's progress at the end of each month (in `APP_TIMEZONE`; the current month as of now) is rebuilt from its open works' history; from the month of its last payment (its `workMonth`, or the month it was paid in for an older or hand-entered one; the month the villa was added before any), every month whose end is above the progress paid so far owes the step up, times the villa's Work Order Value. Up to 24 months back; older unpaid work counts in the first of them. The months are paid one by one, the oldest first, and each payment records its month in `workMonth`.
 
 - `search` looks in the villa number, the location and the contractor's name; `owed=true` keeps the villas with unpaid progress; `contractorId` keeps one contractor's villas; `sort` is `villaNumber` (default, natural order), `current`, `unpaid` or `due`, with `:asc` or `:desc`.
+- `GET /monthly-progress/months` is what is owed grouped by the month the work was finished in (needs `villas:read`, never for a user linked to an electrical engineer): `{ data: OwedByMonthDto }`, the months oldest first, each with its villas by villa number and its total. `search` and `contractorId` work as on the list; it is not paged. Only a villa's oldest owed month is `payableNow`: paying the villa pays that one, the later ones after it.
 - `GET /villas/:villaId/progress-payments` is the villa's payment history (needs `payments:read`): `{ data: VillaPaymentHistoryItemDto[], summary: VillaPaymentHistorySummaryDto }`, every payment, the latest first. No such villa is `VILLA_NOT_FOUND`.
-- `POST /villas/:villaId/progress-payments` pays the villa's contractor what it is owed now (needs `payments:create`) and answers `{ data: ProgressPaymentDto }` (201). The payment records the progress paid up to, so the next amount owed starts from it. Nothing owed is `NOTHING_TO_PAY`; a villa without a Work Order Value is `WORK_ORDER_MISSING`.
+- `POST /villas/:villaId/progress-payments` pays the villa's contractor for the oldest month it is owed (needs `payments:create`): the progress finished in that month, recorded with `workMonth` and answers `{ data: ProgressPaymentDto }` (201). The payment records the progress paid up to, so the next amount owed starts from it. Nothing owed is `NOTHING_TO_PAY`; a villa without a Work Order Value is `WORK_ORDER_MISSING`.
 - `POST /villas/:villaId/progress-payments/manual` enters a payment made before the system (needs `payments:create`) and answers `{ data: ProgressPaymentDto }` (201) with `manual: true`. Body: `paidOn` (`YYYY-MM-DD`, not after today, else `PAID_DATE_IN_FUTURE`), `ratio` (the progress it paid up to, 0.1 to 100, one decimal), `amountMinor` (KWD fils), optional `contractorId` (the villa's contractor when left out, `null` for none; an unknown one is `CONTRACTOR_NOT_FOUND`) and optional `note` (up to 2000 characters). By date it must fit between the villa's payments: more than the ratio of the one before it and less than the one after it, else `PAID_RATIO_OUT_OF_ORDER`. A villa without a Work Order Value is `WORK_ORDER_MISSING`.
 - `GET /progress-payments/import/template` and `POST /progress-payments/import` import payments made before the system for any villas from Excel (needs `payments:create`; the import rules, report and `Idempotency-Key` of every import). Columns: `Villa Number`, `Paid On`, `Paid Up To (%)`, `Amount (KWD)`, optional `Contractor` (empty: the villa's) and optional `Note`. For each villa the ratios must rise with the dates, against the payments already stored too; each row is saved like one entered by hand (`manual: true`).
 - `DELETE /progress-payments/:id` takes back a payment (needs `payments:delete`, 204): one the system recorded only while it is the villa's latest (an older one is `PROGRESS_PAYMENT_NOT_LATEST`), one entered by hand at any time. Deleting a villa deletes its payments.
 
 #### `MonthlyProgressItemDto`
 
-| Field             | Type                            | Notes                                                                                                        |
-| ----------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `villa`           | `{ id, villaNumber, location }` | The villa.                                                                                                   |
-| `contractor`      | `{ id, name } \| null`          | Its contractor now.                                                                                          |
-| `currentProgress` | `number`                        | 0 to 100 now, one decimal.                                                                                   |
-| `lastUpdatedAt`   | `string \| null`                | When one of its open works last changed; null when it has none.                                              |
-| `lastPayment`     | `ProgressPaymentDto \| null`    | Its latest payment; null before the first.                                                                   |
-| `paidProgress`    | `number`                        | The progress paid up to (the last payment's), 0 without one.                                                 |
-| `unpaidProgress`  | `number`                        | `currentProgress` minus `paidProgress`, never below 0.                                                       |
-| `workOrderMinor`  | `number \| null`                | The villa's Work Order Value, KWD fils; null when not entered.                                               |
-| `dueMinor`        | `number`                        | What the contractor is owed now: `unpaidProgress` % of `workOrderMinor`, rounded to the fils; 0 without one. |
+| Field             | Type                            | Notes                                                                                                                |
+| ----------------- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `villa`           | `{ id, villaNumber, location }` | The villa.                                                                                                           |
+| `contractor`      | `{ id, name } \| null`          | Its contractor now.                                                                                                  |
+| `currentProgress` | `number`                        | 0 to 100 now, one decimal.                                                                                           |
+| `lastUpdatedAt`   | `string \| null`                | When one of its open works last changed; null when it has none.                                                      |
+| `lastPayment`     | `ProgressPaymentDto \| null`    | Its latest payment; null before the first.                                                                           |
+| `paidProgress`    | `number`                        | The progress paid up to (the last payment's), 0 without one.                                                         |
+| `unpaidProgress`  | `number`                        | The progress not paid yet, all owed months together; 0 when none.                                                    |
+| `workOrderMinor`  | `number \| null`                | The villa's Work Order Value, KWD fils; null when not entered.                                                       |
+| `dueMinor`        | `number`                        | What the contractor is owed, all months together, KWD fils; 0 without a Work Order Value.                            |
+| `months`          | `OwedMonthDto[]`                | What is owed month by month, the oldest first.                                                                       |
+| `workStopped`     | `boolean`                       | The villa's work is stopped: nothing can be paid on it until it is started again; left out of the contractors' dues. |
 
 #### `ProgressPaymentDto`
 
-| Field            | Type                   | Notes                                                  |
-| ---------------- | ---------------------- | ------------------------------------------------------ |
-| `id`             | `string`               | UUID.                                                  |
-| `ratio`          | `number`               | The progress paid up to, 0 to 100, one decimal.        |
-| `amountMinor`    | `number`               | What was paid, KWD fils.                               |
-| `workOrderMinor` | `number`               | The Work Order Value it was worked out with, KWD fils. |
-| `paidAt`         | `string`               | ISO 8601 instant, UTC.                                 |
-| `contractor`     | `{ id, name } \| null` | The contractor paid; null when it was deleted.         |
-| `paidBy`         | `{ id, name } \| null` | Who recorded it; null when that user was deleted.      |
-| `manual`         | `boolean`              | Entered by hand (a payment made before the system).    |
-| `note`           | `string \| null`       | The note given with it.                                |
+| Field            | Type                   | Notes                                                                                                                                    |
+| ---------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`             | `string`               | UUID.                                                                                                                                    |
+| `workMonth`      | `string \| null`       | The month whose finished work it paid for, `YYYY-MM`; null for older and hand-entered payments (they count in the month they were paid). |
+| `ratio`          | `number`               | The progress paid up to, 0 to 100, one decimal.                                                                                          |
+| `amountMinor`    | `number`               | What was paid, KWD fils.                                                                                                                 |
+| `workOrderMinor` | `number`               | The Work Order Value it was worked out with, KWD fils.                                                                                   |
+| `paidAt`         | `string`               | ISO 8601 instant, UTC.                                                                                                                   |
+| `contractor`     | `{ id, name } \| null` | The contractor paid; null when it was deleted.                                                                                           |
+| `paidBy`         | `{ id, name } \| null` | Who recorded it; null when that user was deleted.                                                                                        |
+| `manual`         | `boolean`              | Entered by hand (a payment made before the system).                                                                                      |
+| `note`           | `string \| null`       | The note given with it.                                                                                                                  |
+
+#### `OwedMonthDto`
+
+| Field       | Type     | Notes                                                                                           |
+| ----------- | -------- | ----------------------------------------------------------------------------------------------- |
+| `month`     | `string` | `YYYY-MM`.                                                                                      |
+| `fromRatio` | `number` | The progress paid before it (the month before's, or the last payment's).                        |
+| `toRatio`   | `number` | The progress at the end of the month (now, for the current month): what its payment pays up to. |
+| `dueMinor`  | `number` | The step up times the Work Order Value, KWD fils; 0 without one.                                |
 
 #### `VillaPaymentHistoryItemDto`
 
-| Field            | Type             | Notes                                                                          |
-| ---------------- | ---------------- | ------------------------------------------------------------------------------ |
-| `id`             | `string`         | UUID.                                                                          |
-| `fromRatio`      | `number`         | The progress it was paid from: the payment before it's ratio, 0 for the first. |
-| `ratio`          | `number`         | The progress paid up to, 0 to 100, one decimal.                                |
-| `amountMinor`    | `number`         | What was paid, KWD fils.                                                       |
-| `workOrderMinor` | `number`         | The Work Order Value it was worked out with, KWD fils.                         |
-| `paidAt`         | `string`         | ISO 8601 instant, UTC.                                                         |
-| `contractor`     | `{ id, name }    | null`                                                                          | The contractor paid; null when it was deleted.    |
-| `paidBy`         | `{ id, name }    | null`                                                                          | Who recorded it; null when that user was deleted. |
-| `manual`         | `boolean`        | Entered by hand (a payment made before the system).                            |
-| `note`           | `string \| null` | The note given with it.                                                        |
+| Field            | Type             | Notes                                                                                           |
+| ---------------- | ---------------- | ----------------------------------------------------------------------------------------------- |
+| `id`             | `string`         | UUID.                                                                                           |
+| `fromRatio`      | `number`         | The progress it was paid from: the payment before it's ratio, 0 for the first.                  |
+| `workMonth`      | `string \| null` | The month whose finished work it paid for, `YYYY-MM`; null for older and hand-entered payments. |
+| `ratio`          | `number`         | The progress paid up to, 0 to 100, one decimal.                                                 |
+| `amountMinor`    | `number`         | What was paid, KWD fils.                                                                        |
+| `workOrderMinor` | `number`         | The Work Order Value it was worked out with, KWD fils.                                          |
+| `paidAt`         | `string`         | ISO 8601 instant, UTC.                                                                          |
+| `contractor`     | `{ id, name }    | null`                                                                                           | The contractor paid; null when it was deleted.    |
+| `paidBy`         | `{ id, name }    | null`                                                                                           | Who recorded it; null when that user was deleted. |
+| `manual`         | `boolean`        | Entered by hand (a payment made before the system).                                             |
+| `note`           | `string \| null` | The note given with it.                                                                         |
 
 #### `VillaPaymentHistorySummaryDto`
 
@@ -1470,9 +1502,10 @@ The Monthly Payments page. `GET /monthly-progress` answers `{ data: MonthlyProgr
 | `totalPaidMinor`  | `number`         | Every payment together, KWD fils.                              |
 | `paidProgress`    | `number`         | The progress paid up to (the latest payment's), 0 without one. |
 | `currentProgress` | `number`         | 0 to 100 now, one decimal.                                     |
-| `unpaidProgress`  | `number`         | `currentProgress` minus `paidProgress`, never below 0.         |
+| `unpaidProgress`  | `number`         | The progress not paid yet, all owed months together.           |
 | `workOrderMinor`  | `number \| null` | The villa's Work Order Value, KWD fils; null when not entered. |
-| `dueMinor`        | `number`         | What the contractor is owed now, KWD fils.                     |
+| `dueMinor`        | `number`         | What the contractor is owed, all months together, KWD fils.    |
+| `months`          | `OwedMonthDto[]` | What is owed month by month, the oldest first.                 |
 
 #### `MonthlyProgressSummaryDto`
 
@@ -1483,6 +1516,35 @@ The Monthly Payments page. `GET /monthly-progress` answers `{ data: MonthlyProgr
 | `totalDueMinor`         | `number`                    | What is owed for them all together, KWD fils.                                                    |
 | `missingWorkOrderCount` | `number`                    | Villas with unpaid progress but no Work Order Value.                                             |
 | `contractors`           | `MonthlyContractorDueDto[]` | Each contractor with something owed, the most first; villas without a contractor together, last. |
+
+#### `OwedByMonthDto`
+
+| Field           | Type                  | Notes                                             |
+| --------------- | --------------------- | ------------------------------------------------- |
+| `months`        | `OwedMonthGroupDto[]` | The months with something owed, the oldest first. |
+| `totalDueMinor` | `number`              | Every month together, KWD fils.                   |
+
+#### `OwedMonthGroupDto`
+
+| Field        | Type                  | Notes                        |
+| ------------ | --------------------- | ---------------------------- |
+| `month`      | `string`              | `YYYY-MM`.                   |
+| `villaCount` | `number`              | Villas owed for this month.  |
+| `dueMinor`   | `number`              | Their total, KWD fils.       |
+| `rows`       | `OwedByMonthRowDto[]` | The villas, by villa number. |
+
+#### `OwedByMonthRowDto`
+
+| Field            | Type                            | Notes                                                                                             |
+| ---------------- | ------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `villa`          | `{ id, villaNumber, location }` | The villa.                                                                                        |
+| `contractor`     | `{ id, name } \| null`          | Its contractor.                                                                                   |
+| `fromRatio`      | `number`                        | The progress paid before this month.                                                              |
+| `toRatio`        | `number`                        | The progress at the end of the month (now, for the current month).                                |
+| `dueMinor`       | `number`                        | What the month is worth, KWD fils; 0 without a Work Order Value.                                  |
+| `workOrderMinor` | `number \| null`                | The villa's Work Order Value, KWD fils; null when not entered.                                    |
+| `payableNow`     | `boolean`                       | The villa's oldest owed month, on a villa that is not stopped: the one paying the villa pays now. |
+| `workStopped`    | `boolean`                       | The villa's work is stopped: none of its months can be paid until it is started again.            |
 
 #### `MonthlyContractorDueDto`
 

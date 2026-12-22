@@ -1,4 +1,4 @@
-import type { MewStatesInput } from "../validators/villas.validators.js";
+import type { MewStatesInput, WorkStopInput } from "../validators/villas.validators.js";
 import type { Request, Response } from "express";
 import { setVersionHeaders } from "../../../core/concurrency/version.js";
 import { actorOf, contextOf } from "../../../core/middleware/requestContext.js";
@@ -115,6 +115,24 @@ export class VillasController {
       contextOf(req),
       req.expectedVersion,
     );
+    setVersionHeaders(res, villa.version);
+    res.status(200).json({ data: villa });
+  };
+
+  stopWork = async (req: Request, res: Response): Promise<void> => {
+    const villa = await this.service.stopWork(
+      actorOf(req),
+      idOf(req),
+      req.body as WorkStopInput,
+      contextOf(req),
+      req.expectedVersion,
+    );
+    setVersionHeaders(res, villa.version);
+    res.status(200).json({ data: villa });
+  };
+
+  resumeWork = async (req: Request, res: Response): Promise<void> => {
+    const villa = await this.service.resumeWork(actorOf(req), idOf(req), contextOf(req), req.expectedVersion);
     setVersionHeaders(res, villa.version);
     res.status(200).json({ data: villa });
   };

@@ -27,8 +27,6 @@ export type PaymentApplicationData = {
   // The Work Order Value the payment is worked out from, and the progress it is paid up to (0..100).
   workOrderMinor: number;
   ratio: number;
-  // All the villa's variation orders, for the header; they are paid apart, so they are not in the amount.
-  variationOrdersMinor: number;
   // What the payments before this one paid, in all.
   previousPaidMinor: number;
   note: string | null;
@@ -37,8 +35,6 @@ export type PaymentApplicationData = {
 // The amounts the form shows, in KD (3 decimals): its formulas give the same.
 export type PaymentApplicationAmounts = {
   contractValue: number;
-  variations: number;
-  totalContract: number;
   share: number;
   executed: number;
   previous: number;
@@ -54,14 +50,11 @@ const round3 = (value: number): number => Math.round(value * 1000) / 1000;
 
 export function amountsOf(data: PaymentApplicationData): PaymentApplicationAmounts {
   const contractValue = kd(data.workOrderMinor);
-  const variations = kd(data.variationOrdersMinor);
   const share = data.ratio / 100;
   const executed = round3(contractValue * share);
   const previous = kd(data.previousPaidMinor);
   return {
     contractValue,
-    variations,
-    totalContract: round3(contractValue + variations),
     share,
     executed,
     previous,
@@ -212,8 +205,9 @@ export async function fillPaymentApplicationWorkbook(
     set("L11", text(data.civilId));
     set("L12", text(data.areaName));
     set("L14", text(data.workOrderNumber));
-    set("E15", number(a.variations), money);
-    set("E16", formula("E14+E15", a.totalContract), money);
+    // Only the contract value: the variation orders are paid apart, so the form leaves them out.
+    set("E15", { kind: "blank" });
+    set("E16", formula("E14", a.contractValue), money);
 
     // The one line of work: the electrical works of the villa as a lump sum, paid up to the payment's progress.
     set("C20", text(workDescription(data)));

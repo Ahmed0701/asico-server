@@ -121,6 +121,9 @@ describe("migration order", () => {
       "todos",
       "villa_finishing_fittings",
       "todo_overdue_alerts",
+      "progress_payment_work_month",
+      "contractor_full_name",
+      "villa_work_stop",
     ]);
   });
 

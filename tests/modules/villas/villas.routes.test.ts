@@ -286,6 +286,7 @@ describe("GET /villas", () => {
         "version",
         "villaNumber",
         "villaType",
+        "workStop",
       ].sort(),
     );
     expect(res.body.data[2]).toMatchObject({

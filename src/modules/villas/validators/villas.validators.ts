@@ -181,3 +181,13 @@ export const mewStatesSchema = z
     },
   );
 export type MewStatesInput = z.output<typeof mewStatesSchema>;
+
+// Stopping a villa's work: why (the owner has not paid, say).
+export const workStopSchema = z.strictObject({
+  reason: z
+    .string({ error: "validation.workStopReasonRequired" })
+    .trim()
+    .min(1, { error: "validation.workStopReasonRequired" })
+    .max(500, { error: "validation.workStopReasonTooLong" }),
+});
+export type WorkStopInput = z.output<typeof workStopSchema>;

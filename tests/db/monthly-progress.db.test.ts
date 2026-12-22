@@ -20,6 +20,10 @@ vi.mock(
 
 import { MonthlyProgressRepository } from "../../src/modules/monthly-progress/repository/monthly-progress.repository.js";
 import { MonthlyProgressService } from "../../src/modules/monthly-progress/service/monthly-progress.service.js";
+import { addMonths } from "../../src/modules/monthly-progress/service/owed-months.js";
+import { ProgressHistory } from "../../src/modules/monthly-progress/service/progress-history-cache.js";
+import { envDeadlinePolicy } from "../../src/core/config/deadlinePolicy.js";
+import { localDayOf, startOfLocalDay } from "../../src/shared/utils/deadline.js";
 import { OpenWorksRepository } from "../../src/modules/open-works/repository/open-works.repository.js";
 import { OpenWorksService } from "../../src/modules/open-works/service/open-works.service.js";
 
@@ -29,10 +33,27 @@ const PH_A = "00000000-0000-4000-8000-0000000000a1";
 const PH_B = "00000000-0000-4000-8000-0000000000b2";
 const query = (extra: Record<string, unknown> = {}) => ({ page: 1, limit: 20, ...extra }) as never;
 
+const TZ = envDeadlinePolicy().timeZone;
+const THIS_MONTH = localDayOf(new Date(), TZ).slice(0, 7);
+// The first instant of the month after `month`: the end of `month`.
+const endOf = (month: string) => startOfLocalDay(`${addMonths(month, 1)}-01`, TZ);
+
+// A history where villa V-8 was at 40% at the end of the month before last and of last month: the rest of its progress
+// (as its open works are now) was finished this month.
+class StagedHistory extends ProgressHistory {
+  override at(instants: readonly Date[]): Promise<Map<string, number>[]> {
+    const staged = [endOf(addMonths(THIS_MONTH, -2)).getTime(), endOf(addMonths(THIS_MONTH, -1)).getTime()];
+    return Promise.resolve(
+      instants.map((instant) => new Map(staged.includes(instant.getTime()) ? [["v8", 40]] : [])),
+    );
+  }
+}
+
 describe.skipIf(!RUN)("monthly payments on a real database (scratch schema)", () => {
   let scratch: ScratchDatabase;
   const q = (text: string, values?: unknown[]) => scratch.q(text, values);
-  const service = new MonthlyProgressService(new MonthlyProgressRepository());
+  const repository = new MonthlyProgressRepository();
+  const service = new MonthlyProgressService(repository);
   const works = new OpenWorksService(new OpenWorksRepository());
   let v2b: { id: string; version: number };
 
@@ -169,6 +190,7 @@ describe.skipIf(!RUN)("monthly payments on a real database (scratch schema)", ()
       unpaidProgress: 0,
       workOrderMinor: 10_000_000,
       dueMinor: 0,
+      months: [],
     });
     expect((await service.villaHistory("v3", ctx)).summary).toMatchObject({
       count: 0,
@@ -406,7 +428,9 @@ describe.skipIf(!RUN)("monthly payments on a real database (scratch schema)", ()
   };
 
   it("fills the Payment Application form: one payment, and every listed villa for what is owed now, in Excel or PDF", async () => {
-    await q(`UPDATE "Contractor" SET "civilId" = '285010112345' WHERE "id" = 'c1'`);
+    await q(
+      `UPDATE "Contractor" SET "civilId" = '285010112345', "fullName" = 'Nile Builders General Contracting Co.' WHERE "id" = 'c1'`,
+    );
     await q(`UPDATE "Villa" SET "workOrderNumber" = '10786' WHERE "id" = 'v2'`);
     const history = await service.villaHistory("v2", ctx);
     const paid = history.summary.totalPaidMinor;
@@ -438,7 +462,8 @@ describe.skipIf(!RUN)("monthly payments on a real database (scratch schema)", ()
     const value = (address: string) => sheet.getCell(address).value;
     expect(value("E9")).toBe("V-2");
     expect(value("E10")).toBe("2");
-    expect(value("E11")).toBe("Nile Builders");
+    // The form writes the contractor's full name; the file keeps the short one.
+    expect(value("E11")).toBe("Nile Builders General Contracting Co.");
     expect(value("L9")).toBe(history.items.length + 1);
     expect(value("L11")).toBe("285010112345");
     expect(value("L14")).toBe("10786");
@@ -514,5 +539,70 @@ describe.skipIf(!RUN)("monthly payments on a real database (scratch schema)", ()
     // A month with no payment is empty, not an error.
     const empty = await service.donePayments("2001-01");
     expect(empty).toMatchObject({ month: "2001-01", totalMinor: 0, groups: [] });
+  });
+
+  it("splits what is owed by the month the work was finished in, and pays the months one by one, each under its month", async () => {
+    const staged = new MonthlyProgressService(repository, new StagedHistory(repository));
+    const twoAgo = addMonths(THIS_MONTH, -2);
+    // V-8, added three months ago: 40% finished the month before last, nothing last month, the rest (to 100%) this month.
+    await q(
+      `INSERT INTO "Villa" ("id","villaNumber","block","plot","civilEngineerId","createdById","areaId","contractorId","createdAt","updatedAt") VALUES
+       ('v8','V-8','B1','8','eng','admin','area',NULL, now() - interval '3 months', now())`,
+    );
+    await q(
+      `INSERT INTO "VillaFinance" ("villaId","workOrderMinor","updatedAt") VALUES ('v8',1000000,now())`,
+    );
+    for (const phase of [PH_A, PH_B]) {
+      await works.create(
+        admin,
+        { villaId: "v8", elecPhaseId: phase, progress: 100, status: "DONE" } as never,
+        ctx,
+      );
+    }
+
+    const [before] = (await staged.list(query({ search: "V-8" }))).items;
+    expect(before).toMatchObject({ currentProgress: 100, unpaidProgress: 100, dueMinor: 1_000_000 });
+    expect(before!.months).toEqual([
+      { month: twoAgo, fromRatio: 0, toRatio: 40, dueMinor: 400_000 },
+      { month: THIS_MONTH, fromRatio: 40, toRatio: 100, dueMinor: 600_000 },
+    ]);
+
+    // Grouped by month: V-8 in the month before last (payable now) and in this month (after it).
+    const byMonth = await staged.owedByMonth({ search: "V-8" });
+    expect(byMonth.months.map((group) => [group.month, group.villaCount, group.dueMinor])).toEqual([
+      [twoAgo, 1, 400_000],
+      [THIS_MONTH, 1, 600_000],
+    ]);
+    expect(byMonth.months[0]!.rows[0]).toMatchObject({
+      villa: { id: "v8", villaNumber: "V-8" },
+      fromRatio: 0,
+      toRatio: 40,
+      payableNow: true,
+    });
+    expect(byMonth.months[1]!.rows[0]).toMatchObject({ fromRatio: 40, toRatio: 100, payableNow: false });
+    expect(byMonth.totalDueMinor).toBe(1_000_000);
+
+    // The oldest month first, recorded under it.
+    const first = await staged.pay(admin, "v8", ctx);
+    expect(first).toMatchObject({ workMonth: twoAgo, ratio: 40, amountMinor: 400_000 });
+    const [after] = (await staged.list(query({ search: "V-8" }))).items;
+    expect(after!.months).toEqual([{ month: THIS_MONTH, fromRatio: 40, toRatio: 100, dueMinor: 600_000 }]);
+    const second = await staged.pay(admin, "v8", ctx);
+    expect(second).toMatchObject({ workMonth: THIS_MONTH, ratio: 100, amountMinor: 600_000 });
+    await expect(staged.pay(admin, "v8", ctx)).rejects.toMatchObject({ code: "NOTHING_TO_PAY" });
+    expect((await staged.owedByMonth({ search: "V-8" })).months).toEqual([]);
+    expect((await staged.villaHistory("v8", ctx)).items.map((item) => item.workMonth)).toEqual([
+      THIS_MONTH,
+      twoAgo,
+    ]);
+
+    // Done Payments shows each under the month its work was finished in, not the day it was paid.
+    const ofMonth = async (month: string) =>
+      (await staged.donePayments(month)).groups
+        .flatMap((group) => group.payments)
+        .filter((payment) => payment.villa.id === "v8")
+        .map((payment) => [payment.fromRatio, payment.ratio, payment.amountMinor]);
+    expect(await ofMonth(twoAgo)).toEqual([[0, 40, 400_000]]);
+    expect(await ofMonth(THIS_MONTH)).toEqual([[40, 100, 600_000]]);
   });
 });

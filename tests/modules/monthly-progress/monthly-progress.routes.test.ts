@@ -46,6 +46,23 @@ describe("GET /monthly-progress", () => {
   );
 });
 
+describe("GET /monthly-progress/months", () => {
+  it("needs villas:read", async () => {
+    const user = store.addUser({ name: "E", email: `e${randomUUID()}@example.test`, passwordHash: "x" });
+    store.grant(user.id, "villas:update");
+
+    expect((await get("/monthly-progress/months", user)).status).toBe(403);
+    expect((await request(app).get("/api/v1/monthly-progress/months")).status).toBe(401);
+  });
+
+  it.each(["contractorId=abc", "page=2", "owed=true", "sort=due:desc"])(
+    "refuses %s with 400",
+    async (query) => {
+      expect((await get(`/monthly-progress/months?${query}`, admin)).status).toBe(400);
+    },
+  );
+});
+
 describe("progress payments", () => {
   it.each([
     ["get", `/villas/${randomUUID()}/progress-payments`, "payments:read"],

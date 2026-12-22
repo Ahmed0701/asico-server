@@ -5,6 +5,7 @@ import type { LocaleCode } from "../../shared/constants/enums.js";
 import { isDatabaseBusy } from "../database/transactions.js";
 import { errorAlerts } from "../monitoring/errorAlerts.js";
 import { AppError } from "./AppError.js";
+import { stoppedVillaOf, villaWorkStoppedError } from "./villaWorkStopped.js";
 
 function clientStatus(err: unknown): number | undefined {
   if (typeof err !== "object" || err === null || !("status" in err)) {
@@ -41,7 +42,14 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
     return;
   }
 
-  const appError = err instanceof AppError ? err : fromClientError(err, req.locale);
+  // Work or a payment refused by the database because the villa's work is stopped: a 409 that names the villa.
+  const stoppedVilla = err instanceof AppError ? null : stoppedVillaOf(err);
+  const appError =
+    err instanceof AppError
+      ? err
+      : stoppedVilla !== null
+        ? villaWorkStoppedError(req.locale, stoppedVilla)
+        : fromClientError(err, req.locale);
   if (appError && appError.statusCode < 500) {
     res.status(appError.statusCode).json({
       code: appError.code,

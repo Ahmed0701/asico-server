@@ -3,6 +3,7 @@ import { paginationQuerySchema } from "../../../shared/query/pagination.js";
 import {
   civilId,
   contactEmail,
+  fullName,
   hasAnyField,
   name,
   partyStatus,
@@ -34,6 +35,7 @@ export const createContractorSchema = z.strictObject({
   phone,
   email: contactEmail.optional(),
   civilId: civilId.optional(),
+  fullName: fullName.optional(),
   status: partyStatus.optional(),
 });
 
@@ -43,6 +45,7 @@ export const updateContractorSchema = z
     phone: phone.optional(),
     email: contactEmail.optional(),
     civilId: civilId.optional(),
+    fullName: fullName.optional(),
     status: partyStatus.optional(),
   })
   .refine(hasAnyField, { error: "validation.atLeastOneField" });

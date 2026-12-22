@@ -11,6 +11,7 @@ const EXPECTED_CODES = [
   "villas:progress",
   "villas:inspection",
   "villas:import",
+  "villas:stop",
   "open-works:read",
   "open-works:create",
   "open-works:update",
@@ -112,7 +113,7 @@ const EXPECTED_CODES = [
 describe("permission codes", () => {
   it("are exactly the approved list", () => {
     expect([...PERMISSION_CODES].sort()).toEqual([...EXPECTED_CODES].sort());
-    expect(PERMISSION_CODES).toHaveLength(105);
+    expect(PERMISSION_CODES).toHaveLength(106);
   });
 
   it("are unique and shaped resource:action", () => {

@@ -11,6 +11,8 @@ export const PERMISSIONS = {
   VILLAS_INSPECTION: "villas:inspection",
   // Loading villas from a spreadsheet. Also opens the import template.
   VILLAS_IMPORT: "villas:import",
+  // Stopping the work on a villa (no work or payment can then be added to it) and starting it again.
+  VILLAS_STOP: "villas:stop",
 
   // The list and one item are both :read. :import also opens the import template.
   OPEN_WORKS_READ: "open-works:read",

@@ -66,7 +66,13 @@ export const donePaymentsQuerySchema = z.strictObject({
     .optional(),
 });
 
+// What is owed, grouped by work month: the same search and contractor as the list, never paged.
+export const owedByMonthQuerySchema = monthlyProgressQuerySchema
+  .pick({ search: true, contractorId: true })
+  .strict();
+
 export type DonePaymentsQuery = z.output<typeof donePaymentsQuerySchema>;
+export type OwedByMonthQuery = z.output<typeof owedByMonthQuerySchema>;
 export type ApplicationQuery = z.output<typeof applicationQuerySchema>;
 export type ApplicationsQuery = z.output<typeof applicationsQuerySchema>;
 export type ManualPaymentBody = z.output<typeof manualPaymentSchema>;

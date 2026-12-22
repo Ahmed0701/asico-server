@@ -22,7 +22,6 @@ const data: PaymentApplicationData = {
   civilId: "285010112345",
   workOrderMinor: 12_500_000,
   ratio: 62.5,
-  variationOrdersMinor: 750_500,
   previousPaidMinor: 5_000_000,
   note: "Second floor done",
 };
@@ -39,8 +38,6 @@ describe("the Payment Application form", () => {
   it("works out the amounts: paid up to the progress, less what was paid before", () => {
     expect(amountsOf(data)).toEqual({
       contractValue: 12_500,
-      variations: 750.5,
-      totalContract: 13_250.5,
       share: 0.625,
       executed: 7_812.5,
       previous: 5_000,
@@ -67,7 +64,8 @@ describe("the Payment Application form", () => {
     expect(value("L14")).toBe("10786");
     expect(value("I20")).toBe(12_500);
     expect(value("J20")).toBe(0.625);
-    expect(value("E15")).toBe(750.5);
+    expect(value("E15")).toBeNull();
+    expect(value("E16")).toEqual({ formula: "E14", result: 12_500 });
     expect(value("L51")).toBe(5_000);
     expect(value("L20")).toEqual({ formula: "G20*I20*J20", result: 7_812.5 });
     expect(value("L53")).toEqual({ formula: "L45-L51", result: 2_812.5 });

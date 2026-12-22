@@ -180,6 +180,7 @@ describe("GET /contractors", () => {
         "civilId",
         "createdAt",
         "email",
+        "fullName",
         "id",
         "name",
         "phone",

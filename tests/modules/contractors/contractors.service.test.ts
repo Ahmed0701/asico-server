@@ -38,6 +38,7 @@ function row(overrides: Partial<ContractorRow> = {}, villas = 0): ContractorRow 
     phone: "+20 100 123 4567",
     email: null,
     civilId: null,
+    fullName: null,
     status: "ACTIVE",
     version: 1,
     createdAt: CREATED,
@@ -141,6 +142,7 @@ describe("list", () => {
       phone: "+20 100 123 4567",
       email: null,
       civilId: null,
+      fullName: null,
       status: "ACTIVE",
       villaCount: 3,
       version: 1,
@@ -469,7 +471,14 @@ describe("create", () => {
     const dto = await service.create(actor, { name: "Nile Builders", phone: "0100 123 4567" }, ctx);
 
     expect(repo.create).toHaveBeenCalledWith(
-      { name: "Nile Builders", phone: "0100 123 4567", email: null, civilId: null, status: "ACTIVE" },
+      {
+        name: "Nile Builders",
+        phone: "0100 123 4567",
+        email: null,
+        civilId: null,
+        fullName: null,
+        status: "ACTIVE",
+      },
       tx,
     );
     expect(dto).toMatchObject({ id: "new-con", villaCount: 0, email: null, civilId: null, status: "ACTIVE" });
@@ -505,6 +514,7 @@ describe("create", () => {
         phone: "0100 123 4567",
         email: "office@nile.test",
         civilId: null,
+        fullName: null,
         status: "INACTIVE",
       },
       tx,
@@ -527,13 +537,27 @@ describe("create", () => {
     expect(repo.create.mock.calls[0]?.[0]).toMatchObject({ email: null, civilId: null, status: "ACTIVE" });
   });
 
+  it("stores the full name that was sent, for the payment form, and audits it", async () => {
+    const dto = await service.create(
+      actor,
+      { name: "Nile", phone: "0100 123 4567", fullName: "Nile Builders General Contracting Co." },
+      ctx,
+    );
+
+    expect(repo.create.mock.calls[0]?.[0]).toMatchObject({
+      fullName: "Nile Builders General Contracting Co.",
+    });
+    expect(dto).toMatchObject({ name: "Nile", fullName: "Nile Builders General Contracting Co." });
+    expect(auditEntry()).toMatchObject({ after: { fullName: "Nile Builders General Contracting Co." } });
+  });
+
   it("hands the repository only the known fields, even if the input carries more", async () => {
     const input = { name: "N", phone: "0100 123 4567", id: "chosen", version: 9 };
 
     await service.create(actor, input, ctx);
 
     expect(repo.create).toHaveBeenCalledWith(
-      { name: "N", phone: "0100 123 4567", email: null, civilId: null, status: "ACTIVE" },
+      { name: "N", phone: "0100 123 4567", email: null, civilId: null, fullName: null, status: "ACTIVE" },
       tx,
     );
   });

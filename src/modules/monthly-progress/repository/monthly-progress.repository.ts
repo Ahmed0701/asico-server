@@ -16,6 +16,8 @@ export type MonthlyVillaRow = {
   contractor: { id: string; name: string } | null;
   // The villa's Work Order Value (its budget figures), KWD fils; null when not entered.
   finance: { workOrderMinor: bigint | null } | null;
+  // Set while the villa's work is stopped: nothing can be paid on it then.
+  workStoppedAt: Date | null;
 };
 
 type EventRow = {
@@ -43,6 +45,7 @@ const paymentSelect = {
   paidBy: { select: { id: true, name: true } },
   manual: true,
   note: true,
+  workMonth: true,
 } satisfies Prisma.ProgressPaymentSelect;
 
 export type PaymentRow = Prisma.ProgressPaymentGetPayload<{ select: typeof paymentSelect }>;
@@ -73,8 +76,7 @@ export type ApplicationFacts = {
   plot: string;
   areaName: string;
   workOrderNumber: string | null;
-  contractor: { id: string; name: string; civilId: string | null } | null;
-  variationOrdersMinor: number;
+  contractor: { id: string; name: string; fullName: string | null; civilId: string | null } | null;
   paidMinor: number;
   paymentCount: number;
 };
@@ -89,6 +91,8 @@ export type NewPayment = {
   paidAt?: Date;
   manual?: boolean;
   note?: string | null;
+  // The month whose finished work it pays for ("2026-11").
+  workMonth?: string;
 };
 
 // The newest payment of a villa first: the next amount due starts from it.
@@ -110,6 +114,7 @@ export class MonthlyProgressRepository {
         area: { select: { name: true } },
         contractor: { select: { id: true, name: true } },
         finance: { select: { workOrderMinor: true } },
+        workStoppedAt: true,
       },
     });
   }
@@ -181,14 +186,14 @@ export class MonthlyProgressRepository {
     return db.progressPayment.findMany({ where: { villaId }, select: paymentSelect, orderBy: LATEST });
   }
 
-  // What the Payment Application form shows of each villa: its number, area and contractor (with its Civil ID), the
-  // total of its variation orders, and what its payments paid and how many there are.
+  // What the Payment Application form shows of each villa: its number, area and contractor (with its full name and
+  // Civil ID), and what its payments paid and how many there are.
   async applicationFacts(
     villaIds: readonly string[],
     db: Db = prisma,
   ): Promise<Map<string, ApplicationFacts>> {
     const ids = [...villaIds];
-    const [villas, orders, paid] = await Promise.all([
+    const [villas, paid] = await Promise.all([
       db.villa.findMany({
         where: { id: { in: ids } },
         select: {
@@ -196,14 +201,9 @@ export class MonthlyProgressRepository {
           villaNumber: true,
           plot: true,
           area: { select: { name: true } },
-          contractor: { select: { id: true, name: true, civilId: true } },
+          contractor: { select: { id: true, name: true, fullName: true, civilId: true } },
           workOrderNumber: true,
         },
-      }),
-      db.variationOrder.groupBy({
-        by: ["villaId"],
-        where: { villaId: { in: ids } },
-        _sum: { amountMinor: true },
       }),
       db.progressPayment.groupBy({
         by: ["villaId"],
@@ -212,7 +212,6 @@ export class MonthlyProgressRepository {
         _count: { _all: true },
       }),
     ]);
-    const orderSums = new Map(orders.map((row) => [row.villaId, Number(row._sum.amountMinor ?? 0n)]));
     const paidSums = new Map(paid.map((row) => [row.villaId, row]));
     return new Map(
       villas.map((villa) => [
@@ -223,7 +222,6 @@ export class MonthlyProgressRepository {
           areaName: villa.area.name,
           workOrderNumber: villa.workOrderNumber,
           contractor: villa.contractor,
-          variationOrdersMinor: orderSums.get(villa.id) ?? 0,
           paidMinor: Number(paidSums.get(villa.id)?._sum.amountMinor ?? 0n),
           paymentCount: paidSums.get(villa.id)?._count._all ?? 0,
         },
@@ -231,15 +229,16 @@ export class MonthlyProgressRepository {
     );
   }
 
-  // Every payment with the month it was made in (in the time zone given) and the progress paid up to before it (the
-  // villa's payment just before it, by date): the Done Payments page.
+  // Every payment with its month and the progress paid up to before it (the villa's payment just before it, by date):
+  // the Done Payments page. The month is the one whose finished work it paid for; for an older or hand-entered payment
+  // (no work month), the month it was paid in (in the time zone given).
   async donePayments(timeZone: string, db: Db = prisma): Promise<DonePaymentRow[]> {
     return db.$queryRaw<DonePaymentRow[]>(Prisma.sql`
       SELECT p."id", p."villaId", v."villaNumber", a."name" AS "areaName", v."block", v."plot",
              p."contractorId", c."name" AS "contractorName", p."ratioTenths",
              COALESCE(LAG(p."ratioTenths") OVER (PARTITION BY p."villaId" ORDER BY p."paidAt", p."id"), 0) AS "fromTenths",
              p."amountMinor", p."workOrderMinor", p."paidAt", p."paidById", u."name" AS "paidByName", p."manual", p."note",
-             to_char(p."paidAt" AT TIME ZONE ${timeZone}, 'YYYY-MM') AS "month"
+             COALESCE(p."workMonth", to_char(p."paidAt" AT TIME ZONE ${timeZone}, 'YYYY-MM')) AS "month"
       FROM "ProgressPayment" p
       JOIN "Villa" v ON v."id" = p."villaId"
       JOIN "Area" a ON a."id" = v."areaId"
@@ -258,22 +257,29 @@ export class MonthlyProgressRepository {
     return villas.map((villa) => villa.id);
   }
 
-  // A contractor's Civil ID; null: none entered, or no such contractor.
-  async contractorCivilId(id: string, db: Db = prisma): Promise<string | null> {
-    return (await db.contractor.findUnique({ where: { id }, select: { civilId: true } }))?.civilId ?? null;
+  // A contractor's full name and Civil ID, for the form; null: no such contractor.
+  contractorForForm(
+    id: string,
+    db: Db = prisma,
+  ): Promise<{ name: string; fullName: string | null; civilId: string | null } | null> {
+    return db.contractor.findUnique({ where: { id }, select: { name: true, fullName: true, civilId: true } });
   }
 
   // The villa's number and Work Order Value; null: no such villa.
   async villaForHistory(
     villaId: string,
     db: Db = prisma,
-  ): Promise<{ villaNumber: string; workOrderMinor: bigint | null } | null> {
+  ): Promise<{ villaNumber: string; createdAt: Date; workOrderMinor: bigint | null } | null> {
     const villa = await db.villa.findUnique({
       where: { id: villaId },
-      select: { villaNumber: true, finance: { select: { workOrderMinor: true } } },
+      select: { villaNumber: true, createdAt: true, finance: { select: { workOrderMinor: true } } },
     });
     if (!villa) return null;
-    return { villaNumber: villa.villaNumber, workOrderMinor: villa.finance?.workOrderMinor ?? null };
+    return {
+      villaNumber: villa.villaNumber,
+      createdAt: villa.createdAt,
+      workOrderMinor: villa.finance?.workOrderMinor ?? null,
+    };
   }
 
   // The payments just before and just after a day, by date: a payment entered for that day must fit between them.
@@ -354,20 +360,34 @@ export class MonthlyProgressRepository {
   async lockVillaForPayment(
     villaId: string,
     db: Db,
-  ): Promise<{ villaNumber: string; contractorId: string | null; workOrderMinor: bigint | null } | null> {
+  ): Promise<{
+    villaNumber: string;
+    createdAt: Date;
+    contractorId: string | null;
+    workOrderMinor: bigint | null;
+    workStopped: boolean;
+  } | null> {
     const locked = await db.$queryRaw<{ id: string }[]>(
       Prisma.sql`SELECT "id" FROM "Villa" WHERE "id" = ${villaId}${andVillaScope("Villa")} FOR UPDATE`,
     );
     if (locked.length === 0) return null;
     const villa = await db.villa.findUnique({
       where: { id: villaId },
-      select: { villaNumber: true, contractorId: true, finance: { select: { workOrderMinor: true } } },
+      select: {
+        villaNumber: true,
+        createdAt: true,
+        contractorId: true,
+        finance: { select: { workOrderMinor: true } },
+        workStoppedAt: true,
+      },
     });
     if (!villa) return null;
     return {
       villaNumber: villa.villaNumber,
+      createdAt: villa.createdAt,
       contractorId: villa.contractorId,
       workOrderMinor: villa.finance?.workOrderMinor ?? null,
+      workStopped: villa.workStoppedAt !== null,
     };
   }
 

@@ -137,6 +137,7 @@ describe("GET /permissions", () => {
       "villas:inspection",
       "villas:progress",
       "villas:read",
+      "villas:stop",
       "villas:update",
     ]);
     expect(res.body.data.flatMap((group: { permissions: string[] }) => group.permissions).sort()).toEqual(

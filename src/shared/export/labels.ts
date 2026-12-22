@@ -205,6 +205,7 @@ export const COLUMN_TITLES = {
   lastPaymentDate: "Last Payment (UTC)",
   lastPaymentAmount: "Last Payment Amount",
   unpaidProgress: "Unpaid Progress",
+  owedMonths: "Owed Months",
   workOrderValue: "Work Order Value",
   owedNow: "Owed Now",
   name: "Name",

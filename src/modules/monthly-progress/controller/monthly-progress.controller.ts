@@ -12,6 +12,7 @@ import type {
   ApplicationsQuery,
   ManualPaymentBody,
   MonthlyProgressQuery,
+  OwedByMonthQuery,
 } from "../validators/monthly-progress.validators.js";
 import type { PreparedExport } from "../service/monthly-progress.service.js";
 
@@ -115,6 +116,10 @@ export class MonthlyProgressController {
   };
 
   // The Done Payments page: one month's payments, by contractor.
+  owedByMonth = async (req: Request, res: Response): Promise<void> => {
+    res.status(200).json({ data: await this.service.owedByMonth(req.validated.query as OwedByMonthQuery) });
+  };
+
   donePayments = async (req: Request, res: Response): Promise<void> => {
     const { month } = req.validated.query as DonePaymentsQuery;
     res.status(200).json({ data: await this.service.donePayments(month) });

@@ -31,6 +31,8 @@ export type ContractorDto = {
   email: string | null;
   // The Kuwaiti Civil ID (12 digits); null until entered.
   civilId: string | null;
+  // The full name, for the Payment Application form; null until entered (the form then writes the name).
+  fullName: string | null;
   status: PartyStatusValue;
   villaCount: number;
   version: number;

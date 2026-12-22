@@ -126,6 +126,7 @@ model User {
   mewFollowUpVillas   Villa[]                 @relation("VillaMewFollowUpMarker")
   mewInspectionVillas Villa[]                 @relation("VillaMewInspectionMarker")
   mewPassedVillas     Villa[]                 @relation("VillaMewInspectionPassedMarker")
+  workStoppedVillas   Villa[]                 @relation("VillaWorkStopper")
   uploadedDocuments   VillaDocument[]         @relation("DocumentUploader")
   uploadedVillaImages VillaImage[]            @relation("VillaImageUploader")
   villaNotes          VillaNote[]             @relation("VillaNoteCreator")
@@ -255,6 +256,9 @@ model Contractor {
   email            String?
   // The contractor's Kuwaiti Civil ID (12 digits), for the Payment Application form; null until entered.
   civilId          String?
+  // The contractor's full name, for the Payment Application form; the name is the short one shown everywhere else.
+  // Null until entered: the form then writes the name.
+  fullName         String?             @db.VarChar(200)
   status           PartyStatus         @default(ACTIVE)
   villas           Villa[]
   workItems        WorkItem[]
@@ -428,18 +432,18 @@ model VillaNote {
 // A to-do of the team (the To-dos page): open until someone checks it as done, then on the Done To-dos page. It may be
 // about a villa (it goes with the villa, CASCADE) or about none. createdById is NULL when that user is gone (SET NULL).
 model Todo {
-  id          String    @id @default(uuid())
-  text        String
-  villaId     String?
-  dueDate     DateTime? @db.Date
-  priority    Priority  @default(MEDIUM)
-  doneAt      DateTime?
-  createdById String?
-  version     Int       @default(1)
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
-  villa       Villa?    @relation(fields: [villaId], references: [id], onDelete: Cascade)
-  createdBy   User?     @relation("TodoCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  id            String         @id @default(uuid())
+  text          String
+  villaId       String?
+  dueDate       DateTime?      @db.Date
+  priority      Priority       @default(MEDIUM)
+  doneAt        DateTime?
+  createdById   String?
+  version       Int            @default(1)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  villa         Villa?         @relation(fields: [villaId], references: [id], onDelete: Cascade)
+  createdBy     User?          @relation("TodoCreator", fields: [createdById], references: [id], onDelete: SetNull)
   notifications Notification[]
 
   @@index([villaId])
@@ -692,6 +696,11 @@ model Villa {
   electricityConnectionDate DateTime?                  @db.Date
   // The villa's work order (or contract) number, digits only, for the Payment Application form; null until entered.
   workOrderNumber           String?
+  // Set when a person stops the work on the villa (the owner has not paid, say): while set, no work or payment can be
+  // added to it (a trigger refuses them, see the villa_work_stop migration). The user may be deleted later (SET NULL).
+  workStoppedAt             DateTime?
+  workStoppedById           String?
+  workStopReason            String?                    @db.VarChar(500)
   version                   Int                        @default(1)
   createdAt                 DateTime                   @default(now())
   updatedAt                 DateTime                   @updatedAt
@@ -703,6 +712,7 @@ model Villa {
   mewFollowUpBy             User?                      @relation("VillaMewFollowUpMarker", fields: [mewFollowUpById], references: [id], onDelete: SetNull)
   mewInspectionBy           User?                      @relation("VillaMewInspectionMarker", fields: [mewInspectionById], references: [id], onDelete: SetNull)
   mewInspectionPassedBy     User?                      @relation("VillaMewInspectionPassedMarker", fields: [mewInspectionPassedById], references: [id], onDelete: SetNull)
+  workStoppedBy             User?                      @relation("VillaWorkStopper", fields: [workStoppedById], references: [id], onDelete: SetNull)
   documents                 VillaDocument[]
   images                    VillaImage[]
   progressPayments          ProgressPayment[]
@@ -742,6 +752,7 @@ model Villa {
   @@index([mewFollowUpById])
   @@index([mewInspectionById])
   @@index([mewInspectionPassedById])
+  @@index([workStoppedById])
   @@index([switchgearFactoryId])
   @@index([cableFactoryId])
   @@index([ownerName(ops: raw("gin_trgm_ops"))], type: Gin, map: "Villa_ownerName_trgm_idx")
@@ -1044,6 +1055,8 @@ model ProgressPayment {
   paidBy         User?       @relation("ProgressPaymentPayer", fields: [paidById], references: [id], onDelete: SetNull)
   manual         Boolean     @default(false)
   note           String?
+  // The month whose finished work it pays for ("2026-11"); null for older and hand-entered payments (their paid month).
+  workMonth      String?     @db.Char(7)
 
   @@index([villaId, paidAt])
   @@index([contractorId])

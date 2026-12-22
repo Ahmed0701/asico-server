@@ -317,8 +317,8 @@ function mewPassedRow(item: VillaListItemDto): ExportRow {
   };
 }
 
-// The Monthly Payments page: each villa's progress now, its last payment, and what its contractor is owed now. Amounts are
-// KWD, written as numbers with three decimals in a workbook.
+// The Monthly Payments page: each villa's progress now, its last payment, and what its contractor is owed, with the
+// months the owed work was finished in. Amounts are KWD, written as numbers with three decimals in a workbook.
 const MONTHLY_PAYMENT_COLUMNS: ExportColumn[] = [
   column("villaNumber", COLUMN_TITLES.villaNumber, "text"),
   column("location", COLUMN_TITLES.location, "text"),
@@ -329,6 +329,7 @@ const MONTHLY_PAYMENT_COLUMNS: ExportColumn[] = [
   column("lastPaymentDate", COLUMN_TITLES.lastPaymentDate, "datetime"),
   { ...column("lastPaymentAmount", COLUMN_TITLES.lastPaymentAmount, "amount"), currencyKey: "currency" },
   column("unpaidProgress", COLUMN_TITLES.unpaidProgress, "text"),
+  column("owedMonths", COLUMN_TITLES.owedMonths, "text"),
   { ...column("workOrderValue", COLUMN_TITLES.workOrderValue, "amount"), currencyKey: "currency" },
   { ...column("owedNow", COLUMN_TITLES.owedNow, "amount"), currencyKey: "currency" },
 ];
@@ -344,6 +345,13 @@ function monthlyPaymentRow(item: MonthlyProgressItemDto): ExportRow {
     lastPaymentDate: item.lastPayment ? new Date(item.lastPayment.paidAt) : null,
     lastPaymentAmount: item.lastPayment ? moneyCell(item.lastPayment.amountMinor, "KWD") : null,
     unpaidProgress: formatPercent(item.unpaidProgress),
+    // "2026-11 +40%, 2026-12 +20%": each month and the progress finished in it.
+    owedMonths: item.months
+      .map(
+        (month) =>
+          `${month.month} +${formatPercent(Math.round((month.toRatio - month.fromRatio) * 10) / 10)}`,
+      )
+      .join(", "),
     workOrderValue: moneyCell(item.workOrderMinor, "KWD"),
     owedNow: moneyCell(item.dueMinor, "KWD"),
     // Not a column: the currency the amounts are shown in.
